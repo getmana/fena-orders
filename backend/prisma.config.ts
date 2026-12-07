@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -8,6 +8,10 @@ export default defineConfig({
     seed: 'tsx prisma/seed.ts',
   },
   datasource: {
-    url: env('DATABASE_URL'),
+    // Not env('DATABASE_URL'): it throws when the variable is missing, and
+    // `prisma generate` runs on install (postinstall), before .env exists.
+    // generate never connects, so an empty URL is fine there; commands that
+    // do connect (migrate, seed) still fail without a real one.
+    url: process.env.DATABASE_URL ?? '',
   },
 });
