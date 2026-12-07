@@ -1,0 +1,50 @@
+---
+paths:
+  - "backend/**/*.spec.ts"
+  - "backend/test/**"
+  - "frontend/**/*.test.{ts,tsx}"
+---
+
+# Testing rules
+
+The assessment values the **choice of scenarios** over coverage. Write only the tests listed below. If another test seems important, propose it and wait; don't add it unasked. The reasons for this list are in `docs/DECISIONS.md`, section "Testing approach".
+
+## Scenarios
+
+**Unit tests** (fast, no database), next to the code as `*.spec.ts`:
+1. Pricing: discount only on eligible lines; VAT on the discounted net; half-up rounding; GB 20% vs IE 23%; a product without a price in the customer's currency.
+2. State machine: a table of allowed and forbidden transitions.
+
+**Integration tests** (real Postgres and Redis, Nest testing module) in `backend/test/` as `*.e2e-spec.ts`:
+3. Order creation:
+   - two orders racing for the last unit: exactly one succeeds;
+   - two orders using the same coupon at once: exactly one succeeds;
+   - same `Idempotency-Key` → the same order is returned;
+   - same key with a different body → `422`.
+4. Expiry:
+   - an overdue `unpaid` order → `expired`, stock and coupon released, `abandonedOrdersCount` + 1;
+   - a `processing` order is left alone.
+5. Webhook:
+   - success → `paid`, `completedOrdersCount` + 1, a `confirmation_email` outbox row;
+   - the same event delivered twice → no second effect;
+   - failure after the deadline → `expired`.
+6. Email failure: with the mock mailer always failing, the order stays `paid` and the job ends in the failed set.
+7. One HTTP smoke test of the happy path: quote → place order → pay → webhook → `paid`.
+
+## How to write them
+
+- Each test creates its own data with small factory helpers. Never rely on the seed.
+- Test the behaviour named above, through the module's public API, not private helpers.
+- Race tests start both requests together (`Promise.all`) and assert on the outcome counts and the final database state.
+- Workers and the relay are tested by calling their processing functions directly, not by waiting on timers.
+- Every assertion that matters checks the database state, not only the HTTP response.
+
+## Setup and commands
+
+- Integration tests use a separate database, `fena_test` (same Postgres container), and Redis database 1, configured in `backend/.env.test`.
+- Before the run, reset the test database with `prisma migrate reset --force` (applies the migrations, including the CHECK constraints). Truncate tables between tests.
+- Commands (from `backend/`):
+  - unit tests: `npm test`
+  - one file: `npm test -- path/to/file.spec.ts`
+  - integration tests: `npm run test:e2e`
+- TODO: exact Jest configuration and the `.env.test` loading, settled when the first integration test is written.

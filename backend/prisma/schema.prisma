@@ -1,0 +1,259 @@
+// Orders module: data model.
+// Reasons for each decision: docs/DECISIONS.md. Short rules: CLAUDE.md.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  // NestJS compiles to CommonJS by default; the prisma-client generator emits ESM unless told otherwise.
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Country {
+  GB
+  IE
+
+  @@map("country")
+}
+
+enum Currency {
+  GBP
+  EUR
+
+  @@map("currency")
+}
+
+enum Category {
+  furniture
+  electronics
+
+  @@map("category")
+}
+
+/// Only paymentStatus is stored; orderStatus is computed in code.
+enum PaymentStatus {
+  unpaid
+  processing
+  failed
+  paid
+  expired
+  refunding
+  refunded
+
+  @@map("payment_status")
+}
+
+enum AttemptType {
+  payment
+  refund
+
+  @@map("attempt_type")
+}
+
+enum AttemptStatus {
+  pending
+  succeeded
+  failed
+
+  @@map("attempt_status")
+}
+
+/// Read only by MockPaymentProvider; domain code never uses it.
+enum SimulatedOutcome {
+  success
+  failure
+
+  @@map("simulated_outcome")
+}
+
+enum OutboxType {
+  payment_requested
+  refund_requested
+  confirmation_email
+
+  @@map("outbox_type")
+}
+
+// ─── Existing data: customers, coupons, products (seeded) ────────────────────
+
+model Customer {
+  id                   String   @id // provided string id, kept as is
+  name                 String
+  email                String   @unique // stored trimmed and lowercased
+  deliveryCountry      Country  @map("delivery_country")
+  orderCurrency        Currency @map("order_currency")
+  /// +1 in the same transaction as `→ paid`; never decremented ("ever paid").
+  completedOrdersCount Int      @default(0) @map("completed_orders_count")
+  /// +1 in the same transaction as `→ expired`.
+  abandonedOrdersCount Int      @default(0) @map("abandoned_orders_count")
+
+  coupons Coupon[]
+  orders  Order[]
+
+  @@map("customers")
+}
+
+model Coupon {
+  id                 String    @id @default(uuid(7)) @db.Uuid // the brief's coupons have no id
+  customerId         String    @map("customer_id")
+  code               String
+  /// Also means "used": set to true when an order reserves it, back to false if that order expires.
+  expired            Boolean   @default(false)
+  /// Basis points: 15% = 1500 (seed: discountPercentage × 100).
+  discountPercentBps Int       @map("discount_percent_bps")
+  /// null = applies to every product.
+  category           Category?
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  orders   Order[]
+
+  @@unique([customerId, code])
+  @@map("coupons")
+}
+
+model Product {
+  id                         String    @id // provided string id, kept as is
+  name                       String
+  shortDescription           String    @map("short_description")
+  /// May go negative when allowSellingWhenOutOfStock is true (backorder). No CHECK on purpose.
+  inStock                    Int       @map("in_stock")
+  allowSellingWhenOutOfStock Boolean   @map("allow_selling_when_out_of_stock")
+  category                   Category?
+
+  prices     ProductPrice[]
+  orderItems OrderItem[]
+
+  @@map("products")
+}
+
+/// The brief's nested `priceList` as rows. No row for a currency = not sold in it.
+model ProductPrice {
+  productId   String   @map("product_id")
+  currency    Currency
+  amountMinor Int      @map("amount_minor") // excludes VAT
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, currency])
+  @@map("product_prices")
+}
+
+// ─── Orders module ───────────────────────────────────────────────────────────
+
+/// A financial record: immutable after creation except for paymentStatus.
+model Order {
+  id         String @id @default(uuid(7)) @db.Uuid
+  customerId String @map("customer_id")
+
+  // Snapshot at creation
+  currency        Currency
+  deliveryCountry Country  @map("delivery_country")
+  vatRateBps      Int      @map("vat_rate_bps") // 2000 (GB) or 2300 (IE)
+
+  // Coupon: all four null without a coupon. With one, a null couponCategory means "all products".
+  couponId         String?   @map("coupon_id") @db.Uuid
+  couponCode       String?   @map("coupon_code")
+  couponPercentBps Int?      @map("coupon_percent_bps")
+  couponCategory   Category? @map("coupon_category")
+
+  // Money, in `currency` minor units. Net (subtotal − discount) is not stored.
+  subtotalMinor Int @map("subtotal_minor") // Σ line subtotals
+  discountMinor Int @map("discount_minor") // Σ line discounts
+  vatMinor      Int @map("vat_minor") // on (subtotal − discount), once per order
+  totalMinor    Int @map("total_minor") // amount to pay, and to refund
+
+  paymentStatus PaymentStatus @default(unpaid) @map("payment_status")
+  expiresAt     DateTime      @map("expires_at") @db.Timestamptz(3) // createdAt + 10 min
+
+  // Idempotency of POST /orders: retry with the same key returns this order.
+  idempotencyKey String @map("idempotency_key")
+  /// SHA-256 of the normalised request body: same key + different body → 422.
+  requestHash    String @map("request_hash")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  coupon   Coupon?          @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  items    OrderItem[]
+  attempts PaymentAttempt[]
+
+  @@unique([customerId, idempotencyKey])
+  @@index([customerId, createdAt(sort: Desc)]) // "my orders" list
+  @@index([paymentStatus, expiresAt]) // expiry sweeper
+  @@map("orders")
+}
+
+/// One line per product (the API rejects repeated product ids with 400).
+model OrderItem {
+  orderId   String @map("order_id") @db.Uuid
+  productId String @map("product_id")
+
+  // Snapshot at creation
+  productName    String    @map("product_name")
+  category       Category? // shows why a discount applied
+  unitPriceMinor Int       @map("unit_price_minor") // excludes VAT
+
+  quantity      Int
+  subtotalMinor Int @map("subtotal_minor") // unit × quantity
+  discountMinor Int @map("discount_minor") // 0 if the line isn't eligible
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([orderId, productId])
+  @@map("order_items")
+}
+
+/// One customer Pay or Refund = one row. Technical retries reuse the row (BullMQ job retries).
+model PaymentAttempt {
+  /// Also the idempotency key sent to the provider, so every retry reuses it.
+  id                String            @id @default(uuid(7)) @db.Uuid
+  orderId           String            @map("order_id") @db.Uuid
+  type              AttemptType
+  status            AttemptStatus     @default(pending)
+  amountMinor       Int               @map("amount_minor") // = order.totalMinor (full payment / full refund)
+  currency          Currency
+  /// The client's Idempotency-Key for this Pay / Refund request.
+  idempotencyKey    String            @map("idempotency_key")
+  simulatedOutcome  SimulatedOutcome? @map("simulated_outcome")
+  providerReference String?           @unique @map("provider_reference")
+  failureReason     String?           @map("failure_reason") // 'declined' | 'provider_rejected' | 'provider_unavailable'
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt       DateTime?         @map("completed_at") @db.Timestamptz(3)
+
+  order         Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  webhookEvents ProcessedWebhookEvent[]
+
+  @@unique([orderId, idempotencyKey])
+  @@index([orderId, createdAt])
+  @@map("payment_attempts")
+}
+
+/// Written in the same transaction as the state change. The relay is the only publisher.
+model OutboxMessage {
+  id          String     @id @default(uuid(7)) @db.Uuid // = BullMQ jobId
+  type        OutboxType
+  payload     Json // ids only: { attemptId } or { orderId }
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt DateTime?  @map("published_at") @db.Timestamptz(3) // null = not yet queued
+
+  @@index([publishedAt, createdAt]) // relay: WHERE published_at IS NULL ORDER BY created_at
+  @@map("outbox")
+}
+
+/// Inserted in the same transaction as the state change: a duplicate delivery stops at the primary key.
+model ProcessedWebhookEvent {
+  eventId    String   @id @map("event_id") // the provider's event id
+  attemptId  String   @map("attempt_id") @db.Uuid
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  attempt PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@map("processed_webhook_events")
+}

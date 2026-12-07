@@ -1,0 +1,108 @@
+{
+  "customers": [
+    {
+      "id": "cust_001",
+      "name": "Oliver Bennett",
+      "email": "oliver.bennett@example.com",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 3,
+      "abandonedOrdersCount": 1,
+      "discountCoupons": [
+        { "code": "FURN15", "expired": false, "discountPercentage": 15, "category": "furniture" },
+        { "code": "TECH10", "expired": false, "discountPercentage": 10, "category": "electronics" },
+        { "code": "OLD20", "expired": true, "discountPercentage": 20, "category": null }
+      ]
+    },
+    {
+      "id": "cust_002",
+      "name": "Aoife Murphy",
+      "email": "Aoife.Murphy@example.ie",
+      "deliveryCountry": "IE",
+      "orderCurrency": "EUR",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": [
+        { "code": "WELCOME12", "expired": false, "discountPercentage": 12.5, "category": null }
+      ]
+    },
+    {
+      "id": "cust_003",
+      "name": "James Walsh",
+      "email": "james.walsh@example.com",
+      "deliveryCountry": "GB",
+      "orderCurrency": "EUR",
+      "completedOrdersCount": 7,
+      "abandonedOrdersCount": 2,
+      "discountCoupons": []
+    },
+    {
+      "id": "cust_004",
+      "name": "Siobhan Kelly",
+      "email": "siobhan.kelly@example.ie",
+      "deliveryCountry": "IE",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 1,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": [
+        { "code": "TECH5", "expired": false, "discountPercentage": 5, "category": "electronics" }
+      ]
+    }
+  ],
+  "products": [
+    {
+      "id": "prod_001",
+      "name": "Oak dining chair",
+      "shortDescription": "Solid oak chair with a woven seat.",
+      "inStock": 12,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 8900, "eurMinor": 10400 }
+    },
+    {
+      "id": "prod_002",
+      "name": "Walnut coffee table",
+      "shortDescription": "Low table in American walnut.",
+      "inStock": 1,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 34900, "eurMinor": 40900 }
+    },
+    {
+      "id": "prod_003",
+      "name": "Wireless headphones",
+      "shortDescription": "Over-ear, noise cancelling, 30 h battery.",
+      "inStock": 0,
+      "allowSellingWhenOutOfStock": true,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 19999, "eurMinor": 22999 }
+    },
+    {
+      "id": "prod_004",
+      "name": "Smart desk lamp",
+      "shortDescription": "Dimmable LED lamp with a USB-C port.",
+      "inStock": 25,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 4500 }
+    },
+    {
+      "id": "prod_005",
+      "name": "Linen tea towels (set of 3)",
+      "shortDescription": "Stonewashed linen, natural colour.",
+      "inStock": 40,
+      "allowSellingWhenOutOfStock": false,
+      "category": null,
+      "priceList": { "gbpMinor": 1800, "eurMinor": 2100 }
+    },
+    {
+      "id": "prod_006",
+      "name": "Velvet armchair",
+      "shortDescription": "Deep-seated armchair in green velvet.",
+      "inStock": 0,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 54900, "eurMinor": 64900 }
+    }
+  ]
+}

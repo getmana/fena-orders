@@ -1,0 +1,137 @@
+---
+paths:
+  - "backend/src/**/*.ts"
+---
+
+# Backend domain rules
+
+The reasons behind each rule are in `docs/DECISIONS.md`.
+
+## Order status
+
+- Only `paymentStatus` is stored: `unpaid | processing | failed | paid | expired | refunding | refunded`. `orderStatus` is computed in code, never stored:
+  - `unpaid | processing | failed` → `awaiting_payment`
+  - `paid | refunding` → `confirmed`
+  - `expired | refunded` → `cancelled`
+- Transitions, enforced in one state-machine function (anything else is rejected):
+  - `unpaid → processing` (Pay)
+  - `processing → paid | failed` (provider result)
+  - `failed → processing` (customer retries: new attempt)
+  - `unpaid | failed → expired` (deadline)
+  - `paid → refunding → refunded`, or `refunding → paid` if the refund fails
+- Side effects, in the **same transaction** as the transition:
+  - `→ paid`: `customer.completedOrdersCount += 1`, outbox row `confirmation_email`
+  - `→ expired`: `customer.abandonedOrdersCount += 1`, release stock (`inStock += qty` per item), release coupon (`expired = false`)
+  - `→ refunded`: nothing else (no counter change, no restock, coupon stays used)
+- Apply every transition with a conditional update: `UPDATE ... WHERE id = $1 AND payment_status = <expected>`. Zero rows updated means another process won: handle it, never overwrite.
+
+## Expiry
+
+- `expiresAt = createdAt + 10 min`, fixed; failed attempts don't extend it.
+- Compare times in SQL against `now()` (database clock), never against the app's clock.
+- The API rejects Pay after `expiresAt`. A `processing` order at the deadline is not expired: it waits for the provider. If that answer is `failed` and the deadline has passed, the order goes straight to `expired`.
+- The worker's sweeper (every ~30 s) expires overdue `unpaid` / `failed` orders, with their side effects.
+
+## Order creation and quote
+
+- `POST /api/orders` (+ `Idempotency-Key`), in one transaction:
+  1. validate: repeated `productId`s → `400`; `quantity` is a positive integer with an upper cap;
+  2. find the customer by email (lowercased);
+  3. price from scratch (never trust client totals or the quote);
+  4. reserve stock: conditional decrement `WHERE in_stock >= q OR allow_selling_when_out_of_stock`, products in sorted id order (avoids deadlocks);
+  5. reserve the coupon: `UPDATE coupons SET expired = true WHERE id AND customer_id AND expired = false`;
+  6. insert the order with its snapshot, `idempotencyKey` and `requestHash`.
+
+  Zero rows updated in 4 or 5 → roll back with a clear error. After creation an order is immutable except for `paymentStatus`.
+- `POST /api/orders/quote { email, items, couponCode? }`: same validation and pricing function, **no writes**, no reservations.
+
+## Pricing (pure functions in `orders/domain/pricing.ts`; never in the frontend)
+
+- Currency = `customer.orderCurrency`; VAT country = `customer.deliveryCountry`.
+- VAT: destination standard rate from a constant map `{ GB: 2000, IE: 2300 }` (basis points).
+- Line subtotal = price × qty → line discount = `Math.round(subtotal * coupon.discountPercentBps / 10000)` on eligible lines only → net = Σ → VAT = `Math.round(net * vatRateBps / 10000)` once per order → total = net + VAT.
+- A product with no `ProductPrice` row for the currency can't be ordered.
+
+## Coupons
+
+- One per order, entered by code, looked up by `(customerId, code)`.
+- Eligible = belongs to the customer, not `expired`, and its category matches at least one line (`null` = all lines). The discount applies only to matching lines.
+- Never list a customer's coupons in the API.
+
+## Pay, refund, webhook
+
+- `POST /api/orders/:id/pay { simulatedOutcome }` (+ `Idempotency-Key`), in one transaction:
+  1. an attempt with `(orderId, idempotencyKey)` exists → return it (replay);
+  2. `UPDATE orders SET payment_status = 'processing' WHERE id AND payment_status IN ('unpaid','failed') AND expires_at > now()`; 0 rows → `409` with the current status;
+  3. insert `PaymentAttempt` (`type: payment`, `pending`) and outbox row `payment_requested { attemptId }`;
+  4. return `202`.
+- `POST /api/orders/:id/refund { simulatedOutcome }`: same shape, `paid → refunding`, attempt `type: refund`, outbox `refund_requested`. Full refunds only (`totalMinor`).
+- `POST /webhooks/payments { eventId, attemptId, outcome }`: unknown `attemptId` → `400`; otherwise, in one transaction:
+  1. insert `ProcessedWebhookEvent(eventId)`; unique violation → `200`, stop;
+  2. `UPDATE payment_attempts SET status, completed_at = now() WHERE id AND status = 'pending'`; 0 rows → `200`, stop;
+  3. apply the order transition and its side effects;
+  4. return `200`.
+- Confirmation emails go to the customer's **current** email. Email never delays or changes payment status.
+- `simulatedOutcome` (`success | failure`) is read only by `MockPaymentProvider`; domain code never reads it. Mock webhooks are not signed (documented limitation).
+- Without authentication, orders are looked up by email or id (documented production gap).
+
+## Idempotency
+
+- Mutating endpoints require an `Idempotency-Key`, stored as a unique column on the row the request creates (`Order`, `PaymentAttempt`).
+  - Retry with the same key → return the existing row.
+  - Missing key → `400`. Same key, different body (request hash mismatch) → `422`.
+  - After a unique violation (`P2002`), read the existing row in a new query: the transaction is already aborted.
+- Provider calls use the attempt id as the idempotency key, so retries reuse it.
+- Workers re-check state before acting (e.g. skip an attempt that is no longer `pending`).
+
+## Outbox, queues, retries
+
+- The API never calls the payment provider or the mailer, and never enqueues jobs. **The relay in the worker is the only publisher**: every ~1 s it selects unpublished rows with `FOR UPDATE SKIP LOCKED` (`$queryRaw`), enqueues each with `jobId = outbox id`, then sets `published_at`.
+- Outbox payloads hold ids only (`{ attemptId }`, `{ orderId }`); the worker reads current data.
+- Keep completed jobs for a day (`removeOnComplete: { age: 86400 }`) so a re-enqueued duplicate is ignored.
+- Two kinds of retry, never mix them:
+  - customer retry after a decline = new Pay request = new `PaymentAttempt` row; declines are never retried automatically;
+  - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `failed` (or `expired` if past the deadline).
+- Exhausted email jobs stay in BullMQ's failed set (the DLQ).
+
+## Module structure
+
+Folders by feature; inside a feature, subfolders by who uses the code. Where a file lives and where it's registered are separate: feature modules export services only, and the two entry-point modules register controllers and processors.
+
+```
+src/
+├── main.ts, worker.ts          entry points
+├── config/, prisma/            shared infrastructure
+├── api/api.module.ts           imports feature modules; lists every controller (http/)
+├── worker/worker.module.ts     imports feature modules; lists every processor and job (jobs/), BullMQ setup
+├── orders/                     orders, payment attempts, state machine, pricing
+├── products/                   products, prices, stock reservation
+├── customers/                  customer lookup by email, order counters, coupons
+├── outbox/                     outbox writes (services/) and the relay (jobs/)
+├── payment-provider/           PaymentProvider interface + MockPaymentProvider
+└── mailer/                     Mailer interface + mock mailer
+```
+
+Inside a feature, e.g. `orders/`:
+
+```
+orders/
+├── orders.module.ts   providers and exports only: no controllers, no processors
+├── domain/            pure logic: no Nest, no Prisma, no I/O (pricing.ts, order-state-machine.ts, their .spec.ts)
+├── services/          use cases: transactions, DB access through PrismaService, outbox writes
+├── http/              controllers + dto/; registered only in ApiModule
+└── jobs/              BullMQ processors and the expiry sweeper; registered only in WorkerModule
+```
+
+- Create a subfolder only when it gets a file; when it exists, it has the same name and meaning in every feature.
+- Import rules:
+  - `domain/` imports nothing except types.
+  - `services/` may import `domain/`, `prisma/`, and other features' services (through their modules' exports); never `http/` or `jobs/`.
+  - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
+  - `ApiModule` never references `jobs/`; `WorkerModule` never references `http/`.
+- No repository layer: services use `PrismaService` directly. Services own the transactions; helpers that take part in one receive the transaction client (`tx: Prisma.TransactionClient`) as a parameter, e.g. `reserveStock(tx, items)`.
+- BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors.
+- External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
+- `PrismaClient` is created once per process: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`, imported from `src/generated/prisma/client`.
+- Raw SQL uses the database's snake_case names (`orders.payment_status`, `products.in_stock`).
+- Prisma errors: unique violation `P2002` is caught only on the idempotency-replay and duplicate-webhook paths; a CHECK violation `P2039` is never caught (it means a bug).

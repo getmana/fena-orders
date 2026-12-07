@@ -1,0 +1,146 @@
+# Decisions, assumptions and limitations
+
+The brief leaves some requirements open on purpose. This file records what was decided, why, and what was left out. Format: **decision**, then the reason and the alternative considered where it matters.
+
+## Data model
+
+1. **Existing ids are kept.** Customers and products keep the string ids from the provided data. Tables owned by the Orders module use **UUIDv7** (`@default(uuid(7))`, Prisma ≥ 5.18): time-ordered, so they index well, and not enumerable like sequential numbers.
+2. **Customer email is unique**, stored trimmed and lowercased; lookups are case-insensitive. An order needs an existing customer with that email.
+3. **Coupons are their own table with a `customerId` foreign key** (one customer, many coupons), `@@unique([customerId, code])`. In the source data each coupon belongs to one customer, so no junction table is needed. The brief's coupons have no id, so each gets a generated UUIDv7. The percentage is stored as `discountPercentBps` (basis points: 15% = `1500`; the seed multiplies `discountPercentage` by 100), which also holds values like 12.5% without floats.
+4. **Prices are a `ProductPrice` child table** `(productId, currency, amountMinor)` with primary key `(productId, currency)`. In the source, `priceList` is a nested value object, not an entity. A missing price means the product can't be bought in that currency. Alternative: two columns on `Product`. The table was chosen so that adding a currency doesn't add columns. A new currency still needs an enum migration plus VAT and payment work.
+5. **Seed data keeps the brief's original shape** (`seed-data.json` with nested `priceList` and `discountCoupons`). The seed script is the only adapter between that shape and the schema. It upserts, so running it twice is safe. The demo customers and products are listed in the README.
+6. **`completedOrdersCount` and `abandonedOrdersCount` are kept.** They're updated with an atomic increment **in the same transaction as the status transition**, mapped from `paymentStatus`:
+   - `paid` → `completedOrdersCount + 1`
+   - `expired` → `abandonedOrdersCount + 1`
+   - `refunded` → no change (the count means "ever paid")
+
+   Why not derive them from orders: the seeded counts include history that doesn't exist in the `orders` table.
+7. **Money is stored as integer minor units; money-related rates and percentages (VAT, coupon discounts) as integer basis points.** Never floats in money calculations. Dev-only settings such as `MOCK_*_FAILURE_RATE` are probabilities from 0 to 1.
+
+## Schema conventions
+
+1. **Prisma 7** (the current stable major; Prisma 8 is still a release candidate). The database URL lives in `prisma.config.ts`, the generator is `prisma-client` with an explicit `output` and `moduleFormat = "cjs"` (NestJS compiles to CommonJS), and `PrismaClient` is created with the `@prisma/adapter-pg` driver adapter. Prisma 7's `migrate dev` no longer runs `prisma generate` or the seed, so `package.json` has a `postinstall` script that generates the client and a `db:setup` script (`migrate deploy` + `db seed`) for a fresh database.
+2. **camelCase in TypeScript, snake_case in Postgres** through `@map` / `@@map` (e.g. `totalMinor` → `total_minor`, `Order` → `orders`). The raw SQL this project needs (`FOR UPDATE SKIP LOCKED`, conditional updates, `CHECK` constraints) then reads as ordinary Postgres, without quoted camelCase names.
+3. **Timestamps are `timestamptz`**, so comparisons with `now()` don't depend on the server's time zone.
+4. **`ProcessedWebhookEvent.attemptId` is a real foreign key**: a webhook for an unknown attempt is rejected (`400`) before any transaction.
+5. **The outbox index is a plain `(publishedAt, createdAt)`.** A partial index on unpublished rows would be smaller at scale; noted for production.
+6. **Database errors the code handles:** a unique violation surfaces as Prisma `P2002` (idempotency replay, duplicate webhook); a `CHECK` violation as `P2039`, which is never caught and means a bug.
+
+## Code structure
+
+1. **Folders by feature, following the NestJS feature-module convention:** `orders/`, `products/`, `customers/`, `outbox/`, `payment-provider/`, `mailer/`, plus shared `config/` and `prisma/`. The names follow the brief's vocabulary ("products", "customers").
+2. **Inside a feature, subfolders by who uses the code:** `domain/` (pure logic: pricing, state machine, no Nest or Prisma), `services/` (use cases: transactions, database access, outbox writes), `http/` (controllers and DTOs, used only by the API process) and `jobs/` (processors and the expiry sweeper, used only by the worker process). A subfolder exists only when it has files, and it means the same thing in every feature.
+3. **Where a file lives and where it's registered are separate.** Feature modules export services only. `ApiModule` registers every controller and `WorkerModule` every processor, so the worker never loads HTTP code and the API never runs jobs. Imports go one way: `http/` and `jobs/` depend on `services/`, which depends on `domain/`; never the reverse.
+
+   Alternatives considered: separate top-level `api/` and `worker/` trees holding all controllers and processors (clear process split, but one feature's code ends up in three places); full hexagonal layout with ports and adapters (the same idea with more ceremony than four features need); one folder per use case (good in large codebases, but these use cases share the state machine and transactions).
+4. **No repository layer: services use `PrismaService` directly**, as in the NestJS Prisma recipe. Prisma's client is already a typed data-access layer, there is one ORM, and the logic that matters is tested against a real database (transactions, row locks and unique indexes can't be tested with mocks). The separation that matters is kept differently: pricing and the state machine are pure functions with unit tests, and services own the transactions, passing the transaction client to helpers such as `reserveStock(tx, items)`. Alternative: service → repository → Prisma, worth it when the ORM may change or a large domain needs unit tests with mocked data access; here it would double the files and mostly forward calls.
+
+## Orders
+
+1. **An order is a financial record.** It keeps **foreign keys** to what the system still acts on (`customerId` for counters and listing, `productId` to release stock, `couponId` to release the coupon) and **snapshot fields** for history: currency, delivery country, VAT rate, coupon terms (`couponCode`, `couponPercentBps`, `couponCategory`), product name, category and unit price per line.
+2. **Computed amounts are stored**, not only their inputs: per line `subtotalMinor` and `discountMinor`; per order `subtotalMinor`, `discountMinor`, `vatMinor`, `totalMinor`. Discounts and VAT are results of rounding, and an order must keep the numbers it was charged with even if the pricing code changes. Net (`subtotal − discount`) is not stored because it's a plain subtraction. Alternative: store inputs only and recompute on read. That's smaller, but an old order could show a different total after a code change.
+3. **The customer's email is not copied to the order.** Confirmation emails go to the customer's current email.
+4. **One line per product:** `OrderItem` has primary key `(orderId, productId)`. The API rejects a request with repeated product ids with `400`. The frontend cart, keyed by product id, can't produce one, but the API validates anyway because any client can call it.
+5. **Database `CHECK` constraints**: amounts ≥ 0, `quantity > 0`, `discount ≤ subtotal`, `subtotal = unit price × quantity`, `total = subtotal − discount + vat`, coupon snapshot all-or-nothing, no discount without a coupon, coupon percentage in (0, 100%], `completedAt` set exactly when an attempt has an outcome. They're a last safety net against bugs, not input validation: user errors are rejected earlier with `400`, and a violated constraint means a bug in our code. Prisma's schema can't express them, so they were written by hand at the end of the first migration (`prisma/migrations/<timestamp>_init/migration.sql`, created with `prisma migrate dev --create-only`). That migration is their only source; a later change to a constraint goes into a new migration. No constraint is put on `products.in_stock`: negative stock is a valid backorder, and the products table belongs to the product module.
+6. **Deletes:** `Restrict` from orders to customers, products and coupons, and from attempts to orders, because financial records must keep their references; `Cascade` only from an order to its items and from a product to its prices.
+7. **Time comparisons happen in SQL** (`expires_at < now()` in the sweeper, `expires_at > now()` in the Pay update), so the database clock is the single reference across instances.
+8. **Left out on purpose:**
+   - `orderStatus` (computed in code);
+   - status timestamps such as `paidAt`;
+   - a human-readable order number;
+   - a `version` column (transitions already use conditional updates on `paymentStatus`).
+
+## Payments, outbox and idempotency
+
+1. **Idempotency keys are stored on the row the request creates** (option B), not in a generic table:
+   - `POST /orders`: `Order.idempotencyKey` + `Order.requestHash`, `@@unique([customerId, idempotencyKey])`;
+   - `POST /orders/:id/pay` and `/refund`: `PaymentAttempt.idempotencyKey`, `@@unique([orderId, idempotencyKey])`.
+
+   A retry with the same key hits the unique index, and the API returns the existing row. If two identical requests arrive at once, Postgres makes the second insert wait for the first to commit; the second transaction then fails and rolls back (including its stock reservation), and the API returns what the first created. Missing key → `400`. Same key with a different body (request hash mismatch) → `422`, which also stops a guessed key from returning another customer's order. Validation errors are not stored, so the client can fix the request and retry. The frontend creates a key per user action (`crypto.randomUUID()`) and reuses it only for retries of that same action.
+
+   Alternative considered (option A): a generic `IdempotencyKey` table that saves the first response and replays it, with an in-progress lock and 24-hour cleanup (Stripe's approach). It's one mechanism for every endpoint, but it's much more code. Every mutating endpoint here creates exactly one row, so B is enough. Keys need no cleanup because they're part of the record.
+2. **`PaymentAttempt` holds both payments and refunds** (`type: payment | refund`), because they share the same lifecycle: requested → answered by webhook. Fields: `status` (`pending | succeeded | failed`), `amountMinor`, `currency`, `idempotencyKey`, `simulatedOutcome`, `providerReference`, `failureReason`, `createdAt`, `completedAt`. **The attempt id is the idempotency key sent to the provider**, so every technical retry of that request reuses it. Alternative: a separate `Refund` table, with clearer names but duplicated logic.
+3. **Two kinds of retry, counted in different places:**
+   - **Customer retry** (after a declined payment): a new Pay request, a new `PaymentAttempt` row with a new key. Only the customer starts it; declined payments are never retried automatically. The number of attempts is the number of rows for the order. The 10-minute expiry is the only limit.
+   - **Technical retry** (timeout, network error, 5xx, 429 when calling the provider): BullMQ retries the **same job** for the **same attempt** with the **same key**, using the job options `attempts` and exponential `backoff`. The counter is BullMQ's `job.attemptsMade`, stored in Redis, not in Postgres. Permanent errors (4xx) throw `UnrecoverableError`, which stops retries at once. When retries run out, the worker's failure handler marks the attempt `failed` with reason `provider_unavailable` and moves the order to `failed` (or `expired` if past the deadline). That's a local shortcut; production would ask the provider for the real status (reconciliation).
+4. **Outbox:** `OutboxMessage (id, type, payload, createdAt, publishedAt)`. The payload holds ids only (`{ attemptId }` or `{ orderId }`), and the worker reads current data when it runs. **The relay is the only publisher**: every ~1 s it selects unpublished rows with `FOR UPDATE SKIP LOCKED`, adds each to its queue with `jobId = outbox id`, and sets `publishedAt`. Alternative rejected: also enqueueing right after commit. It saves up to a second but adds a second code path.
+5. **Duplicate jobs:** the relay can publish a row twice if it crashes after enqueueing and before saving `publishedAt`. Protections:
+   - BullMQ ignores a job whose id already exists, but only while that job is still stored. So completed jobs are kept for a day (`removeOnComplete: { age: 86400 }`).
+   - Payment and refund jobs skip attempts that are no longer `pending`, and the provider deduplicates by the attempt id.
+   - A duplicate confirmation email remains possible in this rare case and is accepted.
+6. **Webhooks** are deduplicated by the provider's event id in `ProcessedWebhookEvent (eventId PK, attemptId, receivedAt)`. The insert happens **in the same transaction** as the state change, so a crash rolls back both and the provider's resend is processed cleanly. The attempt is updated only `WHERE status = 'pending'`, and the order only if that update changed a row, so late or out-of-order events are harmless. If the outcome is `failed` and the deadline has passed, the order goes straight to `expired` in the same transaction.
+7. **Simulation:** `simulatedOutcome` is used for both payments and refunds ("Pay: simulate success / failure", "Refund: simulate success / failure"), so the `refunding → paid` path can be demonstrated.
+
+## Pricing and VAT
+
+1. **The order currency is the customer's `orderCurrency`**, and the VAT country is their `deliveryCountry`. The catalog currency switcher only affects display.
+2. **VAT is the destination country's standard rate:** GB 20% (`2000` bps), IE 23% (`2300` bps), kept as a constant in the backend pricing code. This mirrors real cross-border B2C rules: UK VAT is collected at the point of sale for goods up to £135, and EU VAT through IOSS for goods up to €150. The rate doesn't depend on currency (a GB customer paying in EUR pays 20%).
+3. **Calculation order:**
+   - line subtotal = unit price × quantity
+   - line discount = round(line subtotal × coupon %), on eligible lines only
+   - net = Σ (line subtotal − line discount)
+   - VAT = round(net × rate bps / 10 000), **once per order**, rounded half-up
+   - total = net + VAT
+
+   The discount comes before VAT because HMRC charges VAT on the discounted price for simple percentage discounts. VAT is computed once per order so the invoice has one VAT line and fewer rounding differences.
+4. **The order stores a snapshot**: VAT rate, unit prices, discounts and totals. Later changes to prices, coupons or rates don't affect existing orders.
+5. **Pricing happens only on the backend.** The frontend displays what the API returns and never calculates prices.
+
+## Coupons
+
+1. **Eligible** means all of:
+   - the coupon belongs to the ordering customer;
+   - it is not `expired`;
+   - its category matches at least one cart line (a `null` category applies to all lines).
+
+   The discount applies only to the matching lines.
+2. **One coupon per order, chosen by typing its code.** The customer's coupons are never listed, because without authentication that would show anyone who knows an email all of that customer's codes. Seed codes are listed in the README for reviewers.
+3. **Single use, reserved when the order is created:** a conditional `UPDATE ... SET expired = true WHERE expired = false` in the order-creation transaction. If zero rows are updated, the coupon isn't available. The coupon is released (`expired = false`) in the same transaction that moves the order to `expired`, and stays used after a refund. Reserving at creation stops two unpaid orders from both using the same coupon.
+
+## Stock
+
+1. **Stock is reserved when the order is created** with a conditional decrement:
+   `in_stock = in_stock - q WHERE in_stock >= q OR allow_selling_when_out_of_stock`.
+   If zero rows are updated, the product is out of stock and the order is rolled back. `allowSellingWhenOutOfStock` lets stock go negative (a backorder).
+2. Products are updated in **sorted id order**, so two concurrent multi-item orders can't deadlock.
+3. **Stock is released when the order expires**, in the same transaction. **There is no restock on refund**: returning goods to sale is a warehouse process, outside this module.
+
+## Checkout flow
+
+1. **The cart lives on the client only** and holds `[{ productId, quantity }]`. Prices, names and email are never stored in it. **TBD:** how the cart and the chosen display currency are held and persisted on the client (React context, a small store, localStorage).
+2. **Catalog pages** are Server Components cached with ISR, and each product carries prices in all currencies. The currency switcher and price display are small client components. The server never reads the currency from a cookie or `searchParams`, because either would make the route dynamic and uncacheable.
+3. **Cart page:** editable quantities, prices in the display currency marked "excl. VAT", and a "Proceed to checkout" link. No backend call.
+4. **Checkout page:** the customer enters their email, and the page calls `POST /api/orders/quote { email, items, couponCode? }`. The quote saves nothing, reserves nothing and starts no timer. It returns the breakdown in the customer's currency, or errors (unknown email, ineligible coupon, out of stock, no price in that currency). Applying or removing a coupon, or changing a quantity, re-quotes. The switcher is hidden from this point.
+5. **Place order:** `POST /api/orders` with an `Idempotency-Key`. In one transaction the backend re-prices from scratch (the quote is never trusted), reserves stock and the coupon, and saves the order and its snapshot. `expiresAt` starts here. Optional: the client sends `expectedTotalMinor` and gets `409` if the price changed.
+6. **After creation, an order is immutable** except for `paymentStatus`.
+
+## Testing approach
+
+The brief asks for tests of the scenarios that matter most, not for a coverage percentage. The tests target the places where a bug would cost money or lose data, and the guarantees the architecture claims (no double use of stock or coupons, no duplicate effects, side effects that survive failures). Simple CRUD and framework wiring are not tested.
+
+1. **Unit tests** (Jest, no database):
+   - **Pricing**: discount only on eligible lines, VAT on the discounted net, half-up rounding, GB 20% vs IE 23%, a product without a price in the customer's currency. Pricing errors cost money directly.
+   - **State machine**: a table of allowed and forbidden transitions. Every other flow relies on it.
+2. **Integration tests** (Jest with the Nest testing module, against real Postgres and Redis). Mocks can't show that transactions, row locks, unique indexes and CHECK constraints behave as designed; a real database can:
+   - **Order creation**: two orders racing for the last unit (one wins); two orders using the same coupon at once (one wins); an idempotent retry returns the same order; the same key with a different body gets `422`.
+   - **Expiry**: an overdue unpaid order expires and releases its stock and coupon, and increments `abandonedOrdersCount`; a `processing` order is left alone.
+   - **Webhook**: success marks the order paid, increments `completedOrdersCount` and queues the email; a duplicate event has no second effect; a failure after the deadline expires the order.
+   - **Email failure**: when the mailer always fails, the order stays paid and the job ends in the failed set.
+   - **One HTTP smoke test** of the happy path: quote → place order → pay → webhook → paid.
+3. **How:** each test builds its own data with small factory helpers and never relies on the seed. Integration tests run against a separate `fena_test` database, reset before the run and truncated between tests. Workers and the relay are tested by calling their processing functions directly, not by waiting on timers.
+4. **Not tested, deliberately:** the frontend (no tests beyond type-checking), the mock provider and mailer themselves, and framework wiring.
+
+## Known limitations
+
+- **No authentication.** Orders are looked up by email or id, so anyone who knows them can see the order. UUIDs are not an access control (RFC 9562 says not to use them as security capabilities). The quote endpoint also shows whether an email exists, plus its currency and country. Production: magic-link login or a signed per-order token.
+- **Catalog prices are shown excluding VAT.** UK consumer law (the Price Marking Order) expects VAT-inclusive prices, but VAT depends on the delivery country, which is only known after the email. Production: ask for the delivery country up front, or show VAT-inclusive prices for an assumed country.
+- **VAT is simplified:** no consignment thresholds or import VAT, no Northern Ireland rules, no B2B reverse charge, no reduced rates. Production: a `TaxRate(country, rateBps, validFrom)` table, because rates change.
+- **`expired` on a coupon means both "expired by the business" and "used".** If the business expired a coupon while an order held it, releasing the coupon would bring it back. Production: a nullable `reservedByOrderId` column.
+- **The order doesn't keep the email it was placed with.** If a customer's email changes, the confirmation for an order paid later goes to the new address.
+- **Mock webhooks are not signed.** Anyone who can reach the webhook URL could fake a payment result. Production: verify the provider's signature (HMAC of the raw body) and reject old timestamps.
+- **Exhausted provider retries mark the attempt `failed`** (`provider_unavailable`). In reality the outcome is unknown (the provider may have charged). Production: a reconciliation job asks the provider for the real status.
+- **A confirmation email may rarely be sent twice** (relay crash before saving `publishedAt`, after the completed job was removed).
+
+## Still to decide
+
+- Client-side state and persistence for the cart and display currency

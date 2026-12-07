@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-worker/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Generated Prisma Client (run `npx prisma generate` after install)
+backend/src/generated/
+
+# Environment: real values never committed, templates are
+.env
+.env.*
+!.env.example
+
+# Tests
+coverage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings (personal, may hold secrets)
+.claude/settings.local.json
