@@ -119,7 +119,7 @@ The brief leaves some requirements open on purpose. This file records what was d
 The brief asks for tests of the scenarios that matter most, not for a coverage percentage. The tests target the places where a bug would cost money or lose data, and the guarantees the architecture claims (no double use of stock or coupons, no duplicate effects, side effects that survive failures). Simple CRUD and framework wiring are not tested.
 
 1. **Unit tests** (Jest, no database):
-   - **Pricing**: discount only on eligible lines, VAT on the discounted net, half-up rounding, GB 20% vs IE 23%, a product without a price in the customer's currency. Pricing errors cost money directly.
+   - **Pricing**: discount only on eligible lines, VAT on the discounted net, half-up rounding, GB 20% vs IE 23%, a product without a price in the customer's currency, VAT rounded once per order; a coupon that matches no line is rejected. Pricing errors cost money directly.
    - **State machine**: a table of allowed and forbidden transitions. Every other flow relies on it.
 2. **Integration tests** (Jest with the Nest testing module, against real Postgres and Redis). Mocks can't show that transactions, row locks, unique indexes and CHECK constraints behave as designed; a real database can:
    - **Order creation**: two orders racing for the last unit (one wins); two orders using the same coupon at once (one wins); an idempotent retry returns the same order; the same key with a different body gets `422`.

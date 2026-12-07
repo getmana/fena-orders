@@ -12,7 +12,7 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
 ## Scenarios
 
 **Unit tests** (fast, no database), next to the code as `*.spec.ts`:
-1. Pricing: discount only on eligible lines; VAT on the discounted net; half-up rounding; GB 20% vs IE 23%; a product without a price in the customer's currency.
+1. Pricing: discount only on eligible lines; VAT on the discounted net; half-up rounding; GB 20% vs IE 23%; a product without a price in the customer's currency; VAT rounded once per order; a coupon that matches no line is rejected.
 2. State machine: a table of allowed and forbidden transitions.
 
 **Integration tests** (real Postgres and Redis, Nest testing module) in `backend/test/` as `*.e2e-spec.ts`:

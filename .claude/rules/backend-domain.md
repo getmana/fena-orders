@@ -101,7 +101,7 @@ Folders by feature; inside a feature, subfolders by who uses the code. Where a f
 ```
 src/
 ├── main.ts, worker.ts          entry points
-├── config/, prisma/            shared infrastructure
+├── config/, prisma/, errors/   shared infrastructure (errors/: DomainError and its codes)
 ├── api/api.module.ts           imports feature modules; lists every controller (http/)
 ├── worker/worker.module.ts     imports feature modules; lists every processor and job (jobs/), BullMQ setup
 ├── orders/                     orders, payment attempts, state machine, pricing
@@ -125,7 +125,7 @@ orders/
 
 - Create a subfolder only when it gets a file; when it exists, it has the same name and meaning in every feature.
 - Import rules:
-  - `domain/` imports nothing except types.
+  - `domain/` imports only types and `src/errors/`.
   - `services/` may import `domain/`, `prisma/`, and other features' services (through their modules' exports); never `http/` or `jobs/`.
   - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
   - `ApiModule` never references `jobs/`; `WorkerModule` never references `http/`.
