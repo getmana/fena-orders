@@ -1,7 +1,11 @@
 export type DomainErrorCode =
+  | 'PRODUCT_NOT_FOUND'
+  | 'CUSTOMER_NOT_FOUND'
+  | 'OUT_OF_STOCK'
+  | 'INVALID_TRANSITION'
   | 'PRICE_NOT_AVAILABLE'
-  | 'COUPON_NOT_APPLICABLE'
-  | 'INVALID_TRANSITION';
+  | 'COUPON_NOT_AVAILABLE'
+  | 'COUPON_NOT_APPLICABLE';
 
 export class DomainError extends Error {
   constructor(

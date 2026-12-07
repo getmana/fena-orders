@@ -103,8 +103,11 @@ Folders by feature; inside a feature, subfolders by who uses the code. Where a f
 ```
 src/
 ├── main.ts, worker.ts          entry points
-├── config/, prisma/, errors/   shared infrastructure (errors/: DomainError and its codes)
+├── config/, prisma/            shared infrastructure
+├── errors/domain-error.ts      DomainError and its codes (no HTTP)
+├── errors/http/                DomainError → status map, validation exception, global exception filter (API only)
 ├── api/api.module.ts           imports feature modules; lists every controller (http/)
+├── api/configure-api.ts        configureApi(app): /api prefix, validation pipe, exception filter; used by main.ts and integration tests
 ├── worker/worker.module.ts     imports feature modules; lists every processor and job (jobs/), BullMQ setup
 ├── orders/                     orders, payment attempts, state machine, pricing
 ├── products/                   products, prices, stock reservation
@@ -127,10 +130,17 @@ orders/
 
 - Create a subfolder only when it gets a file; when it exists, it has the same name and meaning in every feature.
 - Import rules:
-  - `domain/` imports only types and `src/errors/`.
-  - `services/` may import `domain/`, `prisma/`, and other features' services (through their modules' exports); never `http/` or `jobs/`.
+  - `domain/` imports only types and `src/errors/domain-error.ts`.
+  - `services/` may import `domain/`, `prisma/`, `src/errors/domain-error.ts`, and other features' services (through their modules' exports); never `http/`, `jobs/` or `src/errors/http/`.
   - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
-  - `ApiModule` never references `jobs/`; `WorkerModule` never references `http/`.
+  - `ApiModule` never references `jobs/`; `WorkerModule` never references any `http/` folder, `src/errors/http/` included.
+- API conventions (reasons in `docs/DECISIONS.md`, "API conventions"):
+  - Routes are under `/api`, except `/health` and `/webhooks/*`.
+  - Validate with Zod schemas on the parameter (`@Body({ schema })`, `@Param('id', { schema })`); the global `StandardSchemaValidationPipe` answers `400 VALIDATION_ERROR`.
+  - Business errors: throw `DomainError(code, details?)`, never an `HttpException`. A new code needs a status in `src/errors/http/domain-error-http.ts` (the compiler enforces it).
+  - Every error body is `{ code, message, details? }`; unknown errors are `500 INTERNAL_ERROR` without internals.
+  - Response types are `<Name>View`, defined in the service file and built from an explicit Prisma `select` (a new column never reaches the API by accident); never return a full row. `Dto` names are only for request schemas in `http/dto/`.
+  - No pagination on the catalog (documented limitation).
 - No repository layer: services use `PrismaService` directly. Services own the transactions; helpers that take part in one receive the transaction client (`tx: Prisma.TransactionClient`) as a parameter, e.g. `reserveStock(tx, items)`.
 - BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors.
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.

@@ -35,6 +35,25 @@ The brief leaves some requirements open on purpose. This file records what was d
    Alternatives considered: separate top-level `api/` and `worker/` trees holding all controllers and processors (clear process split, but one feature's code ends up in three places); full hexagonal layout with ports and adapters (the same idea with more ceremony than four features need); one folder per use case (good in large codebases, but these use cases share the state machine and transactions).
 4. **No repository layer: services use `PrismaService` directly**, as in the NestJS Prisma recipe. Prisma's client is already a typed data-access layer, there is one ORM, and the logic that matters is tested against a real database (transactions, row locks and unique indexes can't be tested with mocks). The separation that matters is kept differently: pricing and the state machine are pure functions with unit tests, and services own the transactions, passing the transaction client to helpers such as `reserveStock(tx, items)`. Alternative: service → repository → Prisma, worth it when the ORM may change or a large domain needs unit tests with mocked data access; here it would double the files and mostly forward calls.
 
+## API conventions
+
+1. **Validation uses Zod through Nest's `StandardSchemaValidationPipe`**, bound globally. The type of a validated parameter is inferred from its schema, so there are no DTO classes or decorator metadata to keep in sync, and the same schemas can later describe the API in Swagger or be shared with the frontend. Alternative: `class-validator` DTOs, Nest's older default, which need a class plus decorators per field and have `null` pitfalls (`@IsOptional()` lets `null` through).
+2. **Every route is under `/api`**, except `/health` (load balancers and probes expect a fixed root path) and `/webhooks/*` (the provider is configured with a fixed URL). The prefix matches the Next.js `/api/*` path, so the frontend forwards requests unchanged, and it separates application routes from infrastructure ones.
+3. **Every error response is `{ code, message, details? }`.** `code` is stable and machine-readable; the frontend branches on it, never on `message`. One global exception filter (`src/errors/http/`) builds it:
+   - a `DomainError` gets its status from a `Record<DomainErrorCode, …>`, so a new code without a status fails to compile; `details` is the error's own details:
+
+     | Status | Codes |
+     |---|---|
+     | `404` | `PRODUCT_NOT_FOUND`, `CUSTOMER_NOT_FOUND` |
+     | `409` | `OUT_OF_STOCK`, `INVALID_TRANSITION` |
+     | `422` | `PRICE_NOT_AVAILABLE`, `COUPON_NOT_AVAILABLE`, `COUPON_NOT_APPLICABLE` |
+
+   - failed validation is `400 VALIDATION_ERROR` with `details = [{ path, message }]` (`path` like `items.0.quantity`, at most 20 entries);
+   - any other `HttpException` (unknown route, malformed JSON, health `503`) keeps its status, with the status name as `code` (`NOT_FOUND`, `BAD_REQUEST`, `SERVICE_UNAVAILABLE`);
+   - anything else is logged with its stack and answered `500 INTERNAL_ERROR`, with no internal details.
+
+   `DomainError` itself knows nothing about HTTP, so domain code and the worker never depend on the HTTP layer.
+
 ## Orders
 
 1. **An order is a financial record.** It keeps **foreign keys** to what the system still acts on (`customerId` for counters and listing, `productId` to release stock, `couponId` to release the coupon) and **snapshot fields** for history: currency, delivery country, VAT rate, coupon terms (`couponCode`, `couponPercentBps`, `couponCategory`), product name, category and unit price per line.
@@ -141,6 +160,7 @@ The brief asks for tests of the scenarios that matter most, not for a coverage p
 - **The order doesn't keep the email it was placed with.** If a customer's email changes, the confirmation for an order paid later goes to the new address.
 - **Mock webhooks are not signed.** Anyone who can reach the webhook URL could fake a payment result. Production: verify the provider's signature (HMAC of the raw body) and reject old timestamps.
 - **Exhausted provider retries mark the attempt `failed`** (`provider_unavailable`). In reality the outcome is unknown (the provider may have charged). Production: a reconciliation job asks the provider for the real status.
+- **No catalog pagination.** `GET /api/products` returns every product; the catalog is a small, fixed seed. Production: cursor pagination ordered by id.
 - **A confirmation email may rarely be sent twice** (relay crash before saving `publishedAt`, after the completed job was removed).
 
 ## Still to decide
