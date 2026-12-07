@@ -34,6 +34,7 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
 ## How to write them
 
 - Each test creates its own data with small factory helpers. Never rely on the seed.
+- Shared test helpers live in `backend/test/helpers/`, are imported as `@test/helpers` (alias in `tsconfig.json`; `jest.config.ts` reads it, `test/jest-e2e.json` maps it by hand), and are used by both unit and integration tests. Only test code may import `@test/*`: the build doesn't rewrite the alias.
 - Test the behaviour named above, through the module's public API, not private helpers.
 - Race tests start both requests together (`Promise.all`) and assert on the outcome counts and the final database state.
 - Workers and the relay are tested by calling their processing functions directly, not by waiting on timers.

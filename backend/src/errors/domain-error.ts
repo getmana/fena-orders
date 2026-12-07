@@ -1,4 +1,7 @@
-export type DomainErrorCode = 'PRICE_NOT_AVAILABLE' | 'COUPON_NOT_APPLICABLE';
+export type DomainErrorCode =
+  | 'PRICE_NOT_AVAILABLE'
+  | 'COUPON_NOT_APPLICABLE'
+  | 'INVALID_TRANSITION';
 
 export class DomainError extends Error {
   constructor(

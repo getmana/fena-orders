@@ -19,8 +19,10 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
   - `failed → processing` (customer retries: new attempt)
   - `unpaid | failed → expired` (deadline)
   - `paid → refunding → refunded`, or `refunding → paid` if the refund fails
+  - `processing → expired` is **not** allowed: a payment that fails after the deadline goes `processing → failed → expired`, two transitions in one transaction
 - Side effects, in the **same transaction** as the transition:
-  - `→ paid`: `customer.completedOrdersCount += 1`, outbox row `confirmation_email`
+  - `processing → paid`: `customer.completedOrdersCount += 1`, outbox row `confirmation_email`
+  - `refunding → paid` (failed refund): nothing (no counter change, no email)
   - `→ expired`: `customer.abandonedOrdersCount += 1`, release stock (`inStock += qty` per item), release coupon (`expired = false`)
   - `→ refunded`: nothing else (no counter change, no restock, coupon stays used)
 - Apply every transition with a conditional update: `UPDATE ... WHERE id = $1 AND payment_status = <expected>`. Zero rows updated means another process won: handle it, never overwrite.
@@ -29,7 +31,7 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 
 - `expiresAt = createdAt + 10 min`, fixed; failed attempts don't extend it.
 - Compare times in SQL against `now()` (database clock), never against the app's clock.
-- The API rejects Pay after `expiresAt`. A `processing` order at the deadline is not expired: it waits for the provider. If that answer is `failed` and the deadline has passed, the order goes straight to `expired`.
+- The API rejects Pay after `expiresAt`. A `processing` order at the deadline is not expired: it waits for the provider. If that answer is `failed` and the deadline has passed, the order goes `processing → failed → expired`: two transitions in one transaction, with the expiry side effects.
 - The worker's sweeper (every ~30 s) expires overdue `unpaid` / `failed` orders, with their side effects.
 
 ## Order creation and quote
@@ -91,7 +93,7 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 - Keep completed jobs for a day (`removeOnComplete: { age: 86400 }`) so a re-enqueued duplicate is ignored.
 - Two kinds of retry, never mix them:
   - customer retry after a decline = new Pay request = new `PaymentAttempt` row; declines are never retried automatically;
-  - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `failed` (or `expired` if past the deadline).
+  - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `processing → failed` (then `failed → expired` in the same transaction if past the deadline).
 - Exhausted email jobs stay in BullMQ's failed set (the DLQ).
 
 ## Module structure

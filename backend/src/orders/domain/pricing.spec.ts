@@ -3,7 +3,7 @@ import type {
   Country,
   Currency,
 } from '../../generated/prisma/enums';
-import { DomainError } from '../../errors/domain-error';
+import { expectDomainError } from '@test/helpers';
 import {
   priceOrder,
   type PricingCoupon,
@@ -39,20 +39,6 @@ const FURNITURE_15: PricingCoupon = {
 };
 const ALL_10: PricingCoupon = { discountPercentBps: 1000, category: null };
 const ALL_15: PricingCoupon = { discountPercentBps: 1500, category: null };
-
-const expectDomainError = (
-  run: () => unknown,
-  code: DomainError['code'],
-): DomainError => {
-  try {
-    run();
-  } catch (error) {
-    expect(error).toBeInstanceOf(DomainError);
-    expect((error as DomainError).code).toBe(code);
-    return error as DomainError;
-  }
-  throw new Error(`expected DomainError ${code}`);
-};
 
 describe('priceOrder', () => {
   type Case = {
