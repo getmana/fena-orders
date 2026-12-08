@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppConfigModule } from '../config';
+import { OrderExpiryJob } from '../orders/jobs/order-expiry.job';
 import { OrdersModule } from '../orders/orders.module';
 import { OutboxRelay } from '../outbox/jobs/outbox-relay';
 import { OutboxRelayJob } from '../outbox/jobs/outbox-relay.job';
@@ -20,7 +21,7 @@ import { QueuesModule } from '../queues/queues.module';
     PrismaModule,
     OrdersModule,
   ],
-  providers: [OutboxRelay, OutboxRelayJob],
+  providers: [OutboxRelay, OutboxRelayJob, OrderExpiryJob],
 })
 export class WorkerModule
   implements OnApplicationBootstrap, OnApplicationShutdown

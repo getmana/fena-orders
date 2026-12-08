@@ -108,4 +108,16 @@ export class ProductsService {
       throw new DomainError('OUT_OF_STOCK', { productIds: shortIds });
     }
   }
+
+  async releaseStock(
+    tx: Prisma.TransactionClient,
+    items: readonly StockItem[],
+  ): Promise<void> {
+    for (const { productId, quantity } of sortByProductId(items)) {
+      await tx.product.updateMany({
+        where: { id: productId },
+        data: { inStock: { increment: quantity } },
+      });
+    }
+  }
 }

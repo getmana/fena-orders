@@ -28,4 +28,14 @@ export class CustomersService {
     }
     return customer;
   }
+
+  async incrementAbandonedOrders(
+    tx: Prisma.TransactionClient,
+    customerId: string,
+  ): Promise<void> {
+    await tx.customer.update({
+      where: { id: customerId },
+      data: { abandonedOrdersCount: { increment: 1 } },
+    });
+  }
 }

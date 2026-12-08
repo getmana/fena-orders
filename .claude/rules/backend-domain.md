@@ -32,7 +32,9 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 - `expiresAt = createdAt + 10 min`, fixed; failed attempts don't extend it.
 - Compare times in SQL against `now()` (database clock), never against the app's clock.
 - The API rejects Pay after `expiresAt`. A `processing` order at the deadline is not expired: it waits for the provider. If that answer is `failed` and the deadline has passed, the order goes `processing → failed → expired`: two transitions in one transaction, with the expiry side effects.
-- The worker's sweeper expires overdue `unpaid` / `failed` orders, with their side effects. It runs every 10 s on `@Cron` in every worker, never as a BullMQ repeatable job: expiry must work when Redis is down or has lost its data. Each order moves with a conditional update, so N workers never double-apply.
+- Overdue means `expires_at <= now()`: the exact complement of Pay's `expires_at > now()`.
+- `OrderExpiryService.expireIfOverdue(tx, orderId)` (`orders/services/order-expiry.service.ts`) is the single `→ expired` path, for the sweeper and the webhook's `processing → failed → expired`: a conditional `UPDATE … SET payment_status = 'expired', updated_at = now() WHERE id AND payment_status = ANY(<sources of expired in the state machine>) AND expires_at <= now()` (raw SQL skips `@updatedAt`); 0 rows → `false`, no side effects. Then, in lock order: `ProductsService.releaseStock` (sorted by product id), `CouponsService.release`, `CustomersService.incrementAbandonedOrders`.
+- The worker's sweeper (`orders/jobs/order-expiry.job.ts`, `OrderExpiryService.expireOverdue()`) expires overdue `unpaid` / `failed` orders, at most 500 per tick, oldest first, one transaction per order; a failing order is logged and doesn't stop the rest. It runs every 10 s on `@Cron` (`waitForCompletion`) in every worker, never as a BullMQ repeatable job: expiry must work when Redis is down or has lost its data. Each order moves with a conditional update, so N workers never double-apply.
 
 ## Order creation and quote
 

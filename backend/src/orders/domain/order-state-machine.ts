@@ -31,6 +31,12 @@ export const canTransition = (
   to: PaymentStatus,
 ): boolean => TRANSITIONS[from].includes(to);
 
+/** Every status that may move to `to`, derived from TRANSITIONS. */
+export const sourcesOf = (to: PaymentStatus): PaymentStatus[] =>
+  (Object.keys(TRANSITIONS) as PaymentStatus[]).filter((from) =>
+    canTransition(from, to),
+  );
+
 export const assertTransition = (
   from: PaymentStatus,
   to: PaymentStatus,

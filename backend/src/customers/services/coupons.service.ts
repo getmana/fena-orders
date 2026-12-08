@@ -48,4 +48,11 @@ export class CouponsService {
       throw new DomainError('COUPON_NOT_AVAILABLE');
     }
   }
+
+  async release(tx: Prisma.TransactionClient, couponId: string): Promise<void> {
+    await tx.coupon.update({
+      where: { id: couponId },
+      data: { expired: false },
+    });
+  }
 }
