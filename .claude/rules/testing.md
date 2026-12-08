@@ -23,6 +23,7 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
    - same key with a different body → `422`.
 4. Expiry:
    - an overdue `unpaid` order → `expired`, stock and coupon released, `abandonedOrdersCount` + 1;
+   - two sweeps at once apply the effects only once;
    - a `processing` order is left alone.
 5. Webhook:
    - success → `paid`, `completedOrdersCount` + 1, a `confirmation_email` outbox row;
