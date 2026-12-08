@@ -1,5 +1,5 @@
 import type { PaymentStatus } from '../../generated/prisma/enums';
-import { DomainError } from '../../errors/domain-error';
+import { InvariantViolationError } from '../../errors/invariant-violation.error';
 
 export type OrderStatus = 'awaiting_payment' | 'confirmed' | 'cancelled';
 
@@ -42,7 +42,12 @@ export const assertTransition = (
   to: PaymentStatus,
 ): void => {
   if (!canTransition(from, to)) {
-    throw new DomainError('INVALID_TRANSITION', { from, to });
+    // Callers only attempt transitions the state machine allows (conditional
+    // updates use sourcesOf), so reaching this is a bug, not a client error.
+    throw new InvariantViolationError(`Invalid transition ${from} → ${to}`, {
+      from,
+      to,
+    });
   }
 };
 

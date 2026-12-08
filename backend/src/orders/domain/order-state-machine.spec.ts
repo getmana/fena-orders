@@ -1,5 +1,5 @@
 import { PaymentStatus } from '../../generated/prisma/enums';
-import { expectDomainError } from '@test/helpers';
+import { InvariantViolationError } from '../../errors/invariant-violation.error';
 import {
   assertTransition,
   canTransition,
@@ -50,12 +50,18 @@ describe('canTransition', () => {
 });
 
 describe('assertTransition', () => {
-  it('rejects processing -> expired with INVALID_TRANSITION', () => {
-    const error = expectDomainError(
-      () => assertTransition('processing', 'expired'),
-      'INVALID_TRANSITION',
-    );
-    expect(error.details).toEqual({ from: 'processing', to: 'expired' });
+  it('rejects processing -> expired with an InvariantViolationError', () => {
+    let thrown: unknown;
+    try {
+      assertTransition('processing', 'expired');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(InvariantViolationError);
+    expect((thrown as InvariantViolationError).details).toEqual({
+      from: 'processing',
+      to: 'expired',
+    });
   });
 
   it('accepts an allowed transition', () => {

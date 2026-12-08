@@ -1,5 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client';
 import type {
+  AttemptStatus,
+  AttemptType,
   Category,
   Country,
   Currency,
@@ -7,7 +9,8 @@ import type {
 } from '../../generated/prisma/enums';
 import { type OrderStatus, toOrderStatus } from '../domain/order-state-machine';
 
-// Never selects customerId, idempotencyKey or requestHash: they must not reach the API.
+// Never selects customerId, idempotencyKey or requestHash, nor an attempt's
+// idempotencyKey or simulatedOutcome: they must not reach the API.
 export const ORDER_VIEW_SELECT = {
   id: true,
   createdAt: true,
@@ -33,6 +36,12 @@ export const ORDER_VIEW_SELECT = {
       discountMinor: true,
     },
     orderBy: { productId: 'asc' },
+  },
+  // The newest attempt only; the UUIDv7 id breaks createdAt ties.
+  attempts: {
+    select: { type: true, status: true, failureReason: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 1,
   },
 } satisfies Prisma.OrderSelect;
 
@@ -62,6 +71,11 @@ export type OrderView = {
     category: Category | null;
   } | null;
   lines: OrderLineView[];
+  lastAttempt: {
+    type: AttemptType;
+    status: AttemptStatus;
+    failureReason: string | null;
+  } | null;
 };
 
 const toCouponView = ({
@@ -93,4 +107,5 @@ export const toOrderView = (row: OrderViewRow): OrderView => ({
   totalMinor: row.totalMinor,
   coupon: toCouponView(row),
   lines: row.items,
+  lastAttempt: row.attempts[0] ?? null,
 });

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { OrderCreationService } from '../services/order-creation.service';
 import { OrderQueryService } from '../services/order-query.service';
+import { PaymentRequestService } from '../services/payment-request.service';
 import type { OrderSummaryView } from '../services/order-summary.view';
 import type { OrderView } from '../services/order.view';
 import { QuoteService } from '../services/quote.service';
@@ -19,6 +20,8 @@ import {
   orderIdSchema,
   orderRequestSchema,
   type OrderRequestDto,
+  paymentRequestSchema,
+  type PaymentRequestDto,
 } from './dto';
 import { IdempotencyKey } from './idempotency-key.decorator';
 
@@ -28,6 +31,7 @@ export class OrdersController {
     private readonly quotes: QuoteService,
     private readonly orderCreation: OrderCreationService,
     private readonly orderQueries: OrderQueryService,
+    private readonly paymentRequests: PaymentRequestService,
   ) {}
 
   @Get()
@@ -60,5 +64,30 @@ export class OrdersController {
     @IdempotencyKey() idempotencyKey: string,
   ): Promise<OrderView> {
     return this.orderCreation.create(body, idempotencyKey);
+  }
+
+  // 202 for a new request and for a replay: the outcome arrives later.
+  @Post(':id/pay')
+  @HttpCode(HttpStatus.ACCEPTED)
+  pay(
+    @Param('id', { schema: orderIdSchema }) id: string,
+    @Body({ schema: paymentRequestSchema }) body: PaymentRequestDto,
+    @IdempotencyKey() idempotencyKey: string,
+  ): Promise<OrderView> {
+    return this.paymentRequests.pay(id, body.simulatedOutcome, idempotencyKey);
+  }
+
+  @Post(':id/refund')
+  @HttpCode(HttpStatus.ACCEPTED)
+  refund(
+    @Param('id', { schema: orderIdSchema }) id: string,
+    @Body({ schema: paymentRequestSchema }) body: PaymentRequestDto,
+    @IdempotencyKey() idempotencyKey: string,
+  ): Promise<OrderView> {
+    return this.paymentRequests.refund(
+      id,
+      body.simulatedOutcome,
+      idempotencyKey,
+    );
   }
 }

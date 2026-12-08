@@ -23,10 +23,15 @@ export const DOMAIN_ERROR_HTTP: Record<DomainErrorCode, DomainErrorHttp> = {
     status: HttpStatus.CONFLICT,
     message: 'Not enough stock for one or more products',
   },
-  INVALID_TRANSITION: {
+  ORDER_NOT_PAYABLE: {
     status: HttpStatus.CONFLICT,
     message:
-      "This action isn't available for the order right now. Refresh the page to see its latest status.",
+      "This order can't be paid right now. Refresh the page to see its latest status.",
+  },
+  ORDER_NOT_REFUNDABLE: {
+    status: HttpStatus.CONFLICT,
+    message:
+      "This order can't be refunded right now. Refresh the page to see its latest status.",
   },
   PRICE_NOT_AVAILABLE: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -43,6 +48,6 @@ export const DOMAIN_ERROR_HTTP: Record<DomainErrorCode, DomainErrorHttp> = {
   IDEMPOTENCY_KEY_REUSED: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     message:
-      'An order was already placed from this checkout with different details. Check your orders before trying again.',
+      'This request was already sent with different details. Refresh the page and try again.',
   },
 };
