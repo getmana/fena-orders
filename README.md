@@ -1,5 +1,7 @@
 # Fena Orders
 
+Requires Node.js 24.9 or later (see `.nvmrc`): Jest needs it to load Nest 12, which is ESM-only.
+
 ## Demo data
 
 The seed (`backend/prisma/seed-data.json`) creates these customers and products. Use a customer's email at checkout to place an order as them.

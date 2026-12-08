@@ -24,6 +24,7 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
   - `npm run start:worker`: worker in watch mode (builds into `dist-worker/` so it can run next to `start:dev`)
   - `npm run start:worker:prod`: worker from `dist/worker.js` (after `npm run build`)
   - `npm run build`, `npm run lint`
+  - `npm run typecheck`: type-checks `src/`, `test/` and `prisma/`; nothing else checks test types (the build covers `src/` only, oxlint runs lint rules, not the compiler)
   - tests: see `.claude/rules/testing.md`
 - Frontend: TODO once scaffolded.
 

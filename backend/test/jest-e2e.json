@@ -3,8 +3,12 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "maxWorkers": 1,
+  "setupFiles": ["<rootDir>/setup/load-env.ts"],
+  "globalSetup": "<rootDir>/setup/global-setup.ts",
   "moduleNameMapper": {
-    "^@test/(.*)$": "<rootDir>/$1"
+    "^@test/(.*)$": "<rootDir>/$1",
+    "^(\\.{1,2}/.*)\\.js$": "$1"
   },
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"

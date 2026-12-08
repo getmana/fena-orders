@@ -35,6 +35,8 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
 
 - Each test creates its own data with small factory helpers. Never rely on the seed.
 - Shared test helpers live in `backend/test/helpers/`, are imported as `@test/helpers` (alias in `tsconfig.json`; `jest.config.ts` reads it, `test/jest-e2e.json` maps it by hand), and are used by both unit and integration tests. Only test code may import `@test/*`: the build doesn't rewrite the alias.
+  - `@test/helpers` holds helpers safe for unit tests (no app, no database).
+  - `@test/helpers/e2e` holds integration helpers: `createTestApp()` (`ApiModule` + `configureApi`, no port; close it in `afterAll`), `truncateAll(prisma)` (refuses any database whose name doesn't end in `_test`) and the factories `createCustomer`, `createProduct`, `createCoupon`. Never re-export them from `@test/helpers`: they load the generated Prisma client, which the unit Jest config can't resolve, so `npm test` would break and would need a database.
 - Test the behaviour named above, through the module's public API, not private helpers.
 - Race tests start both requests together (`Promise.all`) and assert on the outcome counts and the final database state.
 - Workers and the relay are tested by calling their processing functions directly, not by waiting on timers.
@@ -43,9 +45,14 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
 ## Setup and commands
 
 - Integration tests use a separate database, `fena_test` (same Postgres container), and Redis database 1, configured in `backend/.env.test`.
-- Before the run, reset the test database with `prisma migrate reset --force` (applies the migrations, including the CHECK constraints). Truncate tables between tests.
+- `test/jest-e2e.json`:
+  - `globalSetup` loads `.env.test` and runs `prisma migrate deploy`, which creates `fena_test` if it's missing and applies the migrations, CHECK constraints included. Never `migrate reset`: it drops the database it points at.
+  - `setupFiles` loads `.env.test` with `override` in every test file, before app modules are imported, so a developer's shell or `backend/.env` can't point tests at the dev database.
+  - `maxWorkers: 1`: test files share one database.
+  - `moduleNameMapper` strips `.js` from relative imports (the generated Prisma Client imports `./x.js`).
+- Call `truncateAll` in `beforeEach`, not after: a failed test leaves its data for inspection.
+- Requires Node.js 24.9 or later (`.nvmrc`): Jest needs it to load Nest 12, which is ESM-only.
 - Commands (from `backend/`):
   - unit tests: `npm test`
   - one file: `npm test -- path/to/file.spec.ts`
   - integration tests: `npm run test:e2e`
-- TODO: exact Jest configuration and the `.env.test` loading, settled when the first integration test is written.

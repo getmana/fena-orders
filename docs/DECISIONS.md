@@ -152,7 +152,7 @@ The brief asks for tests of the scenarios that matter most, not for a coverage p
    - **Webhook**: success marks the order paid, increments `completedOrdersCount` and queues the email; a duplicate event has no second effect; a failure after the deadline expires the order.
    - **Email failure**: when the mailer always fails, the order stays paid and the job ends in the failed set.
    - **One HTTP smoke test** of the happy path: quote → place order → pay → webhook → paid.
-3. **How:** each test builds its own data with small factory helpers and never relies on the seed. Integration tests run against a separate `fena_test` database, reset before the run and truncated between tests. Workers and the relay are tested by calling their processing functions directly, not by waiting on timers.
+3. **How:** each test builds its own data with small factory helpers and never relies on the seed. Integration tests run against a separate `fena_test` database (and Redis database 1). The committed migrations are applied before the run with `migrate deploy`, never `migrate reset`, which drops whatever database the URL points at. Tables are truncated between tests, and the helper refuses any database whose name doesn't end in `_test`. Test files run one at a time (one Jest worker), because they share that database. `backend/.env.test` is committed: it holds only the local docker-compose credentials. Workers and the relay are tested by calling their processing functions directly, not by waiting on timers.
 4. **Not tested, deliberately:** the frontend (no tests beyond type-checking), the mock provider and mailer themselves, and framework wiring.
 
 ## Known limitations

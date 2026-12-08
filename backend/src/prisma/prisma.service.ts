@@ -6,6 +6,11 @@ import type { Env } from '../config';
 
 const DB_CONNECT_TIMEOUT_MS = 5_000;
 
+// Pins every session to UTC. In a session with another timezone (a server or
+// database default), the adapter stores and reads timestamptz values shifted
+// by that offset, so expiresAt and other deadlines would be wrong by hours.
+const UTC_SESSION_OPTIONS = '-c timezone=UTC';
+
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -16,6 +21,7 @@ export class PrismaService
       adapter: new PrismaPg({
         connectionString: config.get('DATABASE_URL', { infer: true }),
         connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+        options: UTC_SESSION_OPTIONS,
       }),
     });
   }
