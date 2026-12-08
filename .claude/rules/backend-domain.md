@@ -45,7 +45,10 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
   6. insert the order with its snapshot, `idempotencyKey` and `requestHash`.
 
   Zero rows updated in 4 or 5 → roll back with a clear error. After creation an order is immutable except for `paymentStatus`.
-- `POST /api/orders/quote { email, items, couponCode? }`: same validation and pricing function, **no writes**, no reservations.
+- Request schema (`orders/http/dto/order-request.dto.ts`, shared by quote and creation): strict objects (unknown keys → `400`); `email` trimmed, lowercased, ≤ 254 chars; `items` 1–50, `productId` trimmed and non-empty, `quantity` integer 1–99, repeated `productId` → `400`; `couponCode` optional, trimmed, uppercased, 1–50 chars.
+- Pricing service (`orders/services/order-pricing.service.ts`) takes the db client (`Prisma.TransactionClient`): loads customer, products, coupon, calls `priceOrder`. No stock check there: creation reserves stock with the conditional UPDATE.
+- `POST /api/orders/quote { email, items, couponCode? }` → `200`: the pricing service plus an advisory stock check (`OUT_OF_STOCK` lists all short ids, skips `allowSellingWhenOutOfStock`). **No writes**, no reservations. Never returns the customer's name, id or other coupons.
+- Errors about products list every affected id, not just the first (`PRODUCT_NOT_FOUND`, `OUT_OF_STOCK`, `PRICE_NOT_AVAILABLE`: `details.productIds`).
 
 ## Pricing (pure functions in `orders/domain/pricing.ts`; never in the frontend)
 
@@ -56,7 +59,8 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 
 ## Coupons
 
-- One per order, entered by code, looked up by `(customerId, code)`.
+- One per order, entered by code, looked up by exact `(customerId, code)`. Codes are trimmed and uppercased by the API and the seed; never use Prisma's `mode: 'insensitive'`.
+- Unknown, another customer's, expired and used coupons all give the same `COUPON_NOT_AVAILABLE` with no details (no probing of codes without auth).
 - Eligible = belongs to the customer, not `expired`, and its category matches at least one line (`null` = all lines). The discount applies only to matching lines.
 - Never list a customer's coupons in the API.
 
@@ -142,6 +146,7 @@ orders/
   - Response types are `<Name>View`, defined in the service file and built from an explicit Prisma `select` (a new column never reaches the API by accident); never return a full row. `Dto` names are only for request schemas in `http/dto/`.
   - No pagination on the catalog (documented limitation).
 - No repository layer: services use `PrismaService` directly. Services own the transactions; helpers that take part in one receive the transaction client (`tx: Prisma.TransactionClient`) as a parameter, e.g. `reserveStock(tx, items)`.
+  - A method that takes the db client (`db` / `tx`) uses only it for queries, never `this.prisma`: a query through `this.prisma` runs outside the caller's transaction and doesn't roll back with it.
 - BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors.
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
 - `PrismaClient` is created once per process: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`, imported from `src/generated/prisma/client`.

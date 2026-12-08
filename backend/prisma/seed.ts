@@ -69,6 +69,10 @@ function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+function normaliseCouponCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
 /** { gbpMinor, eurMinor } → one row per currency that has a price. */
 function priceRows(priceList: SeedPriceList): { currency: Currency; amountMinor: number }[] {
   const rows: { currency: Currency; amountMinor: number | undefined }[] = [
@@ -99,14 +103,15 @@ async function seed(prisma: PrismaClient, data: SeedData): Promise<void> {
     });
 
     for (const coupon of c.discountCoupons) {
+      const code = normaliseCouponCode(coupon.code);
       const fields = {
         expired: coupon.expired,
         discountPercentBps: percentToBps(coupon.discountPercentage),
         category: coupon.category as Category | null,
       };
       await prisma.coupon.upsert({
-        where: { customerId_code: { customerId: c.id, code: coupon.code } },
-        create: { customerId: c.id, code: coupon.code, ...fields },
+        where: { customerId_code: { customerId: c.id, code } },
+        create: { customerId: c.id, code, ...fields },
         update: fields,
       });
     }

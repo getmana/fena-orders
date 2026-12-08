@@ -1,0 +1,31 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../errors/domain-error';
+import type { Prisma } from '../../generated/prisma/client';
+
+const PRICING_CUSTOMER_SELECT = {
+  id: true,
+  orderCurrency: true,
+  deliveryCountry: true,
+} satisfies Prisma.CustomerSelect;
+
+export type PricingCustomer = Prisma.CustomerGetPayload<{
+  select: typeof PRICING_CUSTOMER_SELECT;
+}>;
+
+@Injectable()
+export class CustomersService {
+  // `email` must already be trimmed and lowercased, as stored.
+  async findByEmail(
+    db: Prisma.TransactionClient,
+    email: string,
+  ): Promise<PricingCustomer> {
+    const customer = await db.customer.findUnique({
+      where: { email },
+      select: PRICING_CUSTOMER_SELECT,
+    });
+    if (!customer) {
+      throw new DomainError('CUSTOMER_NOT_FOUND');
+    }
+    return customer;
+  }
+}
