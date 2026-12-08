@@ -44,7 +44,7 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
 
 - When a requirement is unclear, ask instead of inventing a business rule, then record the answer in `docs/DECISIONS.md`.
 - Money is integer minor units; money-related rates and percentages (VAT, coupon discounts) are integer basis points. Never floats in money calculations. Dev-only settings such as MOCK_*_FAILURE_RATE are probabilities from 0 to 1 and may be floats.
-- Processes are stateless: no `setTimeout` or module-level state for business logic. State lives in Postgres or Redis.
+- Processes are stateless: state lives in Postgres or Redis, never in memory or module-level variables. A timer (`@Cron`) may trigger a check against the database, but never holds a deadline or state (no `setTimeout` per order).
 - Every side effect (payment request, refund request, email) goes through the outbox, written in the same DB transaction as the state change.
 - Next.js holds no business logic and never touches the database: all data goes through the Nest API via `/api/*`.
 - The API validates every request itself, even when the frontend already prevents the case.

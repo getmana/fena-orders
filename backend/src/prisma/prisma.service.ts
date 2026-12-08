@@ -1,4 +1,8 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  OnApplicationShutdown,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
@@ -14,7 +18,7 @@ const UTC_SESSION_OPTIONS = '-c timezone=UTC';
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnApplicationShutdown
 {
   constructor(config: ConfigService<Env, true>) {
     super({
@@ -30,7 +34,14 @@ export class PrismaService
     await this.$connect();
   }
 
-  async onModuleDestroy(): Promise<void> {
+  // Disconnect in the last shutdown phase, not in onModuleDestroy. Nest runs
+  // each phase over all modules, deepest first, so PrismaModule's
+  // onModuleDestroy could run before the work that still needs the database
+  // has stopped. By onApplicationShutdown: BullMQ workers are closed and their
+  // running jobs have finished (@nestjs/bullmq, onModuleDestroy), cron jobs
+  // are stopped (@nestjs/schedule, beforeApplicationShutdown) and the API's
+  // HTTP server is closed.
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect();
   }
 }

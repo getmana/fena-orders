@@ -32,7 +32,7 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 - `expiresAt = createdAt + 10 min`, fixed; failed attempts don't extend it.
 - Compare times in SQL against `now()` (database clock), never against the app's clock.
 - The API rejects Pay after `expiresAt`. A `processing` order at the deadline is not expired: it waits for the provider. If that answer is `failed` and the deadline has passed, the order goes `processing → failed → expired`: two transitions in one transaction, with the expiry side effects.
-- The worker's sweeper (every ~30 s) expires overdue `unpaid` / `failed` orders, with their side effects.
+- The worker's sweeper expires overdue `unpaid` / `failed` orders, with their side effects. It runs every 10 s on `@Cron` in every worker, never as a BullMQ repeatable job: expiry must work when Redis is down or has lost its data. Each order moves with a conditional update, so N workers never double-apply.
 
 ## Order creation and quote
 
@@ -100,9 +100,12 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 
 ## Outbox, queues, retries
 
-- The API never calls the payment provider or the mailer, and never enqueues jobs. **The relay in the worker is the only publisher**: every ~1 s it selects unpublished rows with `FOR UPDATE SKIP LOCKED` (`$queryRaw`), enqueues each with `jobId = outbox id`, then sets `published_at`.
+- The API never calls the payment provider or the mailer, and never enqueues jobs. **The relay in the worker is the only publisher**: on a `@Cron` tick every ~1 s in every worker (not a BullMQ repeatable job) it selects unpublished rows with `FOR UPDATE SKIP LOCKED` (`$queryRaw`), enqueues each with `jobId = outbox id`, then sets `published_at`.
 - Outbox payloads hold ids only (`{ attemptId }`, `{ orderId }`); the worker reads current data.
-- Keep completed jobs for a day (`removeOnComplete: { age: 86400 }`) so a re-enqueued duplicate is ignored.
+- Timers (`@Cron`) only trigger a check against the database; a deadline or any state is never held in a timer (no `setTimeout` per order).
+- Queues (`src/queues/`, names in `queue-names.ts`, options in `queues.module.ts`), both with `removeOnFail: false` and completed jobs kept for a day (`removeOnComplete: { age: 86400 }`) so a re-enqueued duplicate is ignored:
+  - `payment-requests`: 5 attempts, exponential backoff from 1 s;
+  - `email`: 5 attempts, exponential backoff from 2 s.
 - Two kinds of retry, never mix them:
   - customer retry after a decline = new Pay request = new `PaymentAttempt` row; declines are never retried automatically;
   - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `processing → failed` (then `failed → expired` in the same transaction if past the deadline).
@@ -121,7 +124,8 @@ src/
 ├── errors/http/                DomainError → status map, validation exception, global exception filter (API only)
 ├── api/api.module.ts           imports feature modules; lists every controller (http/)
 ├── api/configure-api.ts        configureApi(app): /api prefix, validation pipe, exception filter; used by main.ts and integration tests
-├── worker/worker.module.ts     imports feature modules; lists every processor and job (jobs/), BullMQ setup
+├── worker/worker.module.ts     imports feature modules, QueuesModule and ScheduleModule.forRoot(); lists every processor and job (jobs/)
+├── queues/                     queue names + QueuesModule (BullMQ connection, queues, job options); imported only by WorkerModule
 ├── orders/                     orders, payment attempts, state machine, pricing
 ├── products/                   products, prices, stock reservation
 ├── customers/                  customer lookup by email, order counters, coupons
@@ -161,7 +165,8 @@ orders/
   - No pagination on the catalog (documented limitation).
 - No repository layer: services use `PrismaService` directly. Services own the transactions; helpers that take part in one receive the transaction client (`tx: Prisma.TransactionClient`) as a parameter, e.g. `reserveStock(tx, items)`.
   - A method that takes the db client (`db` / `tx`) uses only it for queries, never `this.prisma`: a query through `this.prisma` runs outside the caller's transaction and doesn't roll back with it.
-- BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors.
+- BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors, and never imports `QueuesModule` or `ScheduleModule`.
+- `PrismaService` disconnects in `onApplicationShutdown`, not `onModuleDestroy`, so BullMQ jobs, cron ticks and HTTP requests in flight finish first.
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
 - `PrismaClient` is created once per process (`PrismaService`): `new PrismaClient({ adapter: new PrismaPg({ connectionString, options: '-c timezone=UTC' }) })`, imported from `src/generated/prisma/client`. Keep the UTC session pin: in a session with another time zone the adapter shifts `timestamptz` values by the offset, so deadlines would be off by hours (`docs/DECISIONS.md`, "Schema conventions" #3).
 - Raw SQL uses the database's snake_case names (`orders.payment_status`, `products.in_stock`).
