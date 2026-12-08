@@ -15,6 +15,10 @@ export const DOMAIN_ERROR_HTTP: Record<DomainErrorCode, DomainErrorHttp> = {
     status: HttpStatus.NOT_FOUND,
     message: 'Customer not found',
   },
+  ORDER_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    message: 'Order not found',
+  },
   OUT_OF_STOCK: {
     status: HttpStatus.CONFLICT,
     message: 'Not enough stock for one or more products',

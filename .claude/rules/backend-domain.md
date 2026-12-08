@@ -50,6 +50,10 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 - Request schema (`orders/http/dto/order-request.dto.ts`, shared by quote and creation): strict objects (unknown keys → `400`); `email` trimmed, lowercased, ≤ 254 chars; `items` 1–50, `productId` trimmed and non-empty, `quantity` integer 1–99, repeated `productId` → `400`; `couponCode` optional, trimmed, uppercased, 1–50 chars.
 - Pricing service (`orders/services/order-pricing.service.ts`) takes the db client (`Prisma.TransactionClient`): loads customer, products, coupon, calls `priceOrder`. No stock check there: creation reserves stock with the conditional UPDATE.
 - `POST /api/orders/quote { email, items, couponCode? }` → `200`: the pricing service plus an advisory stock check (`OUT_OF_STOCK` lists all short ids, skips `allowSellingWhenOutOfStock`). **No writes**, no reservations. Never returns the customer's name, id or other coupons.
+- Order reads (`orders/services/order-query.service.ts`), no writes:
+  - `GET /api/orders/:id` → `200 OrderView`; non-UUID id → `400`; unknown → `404 ORDER_NOT_FOUND` (`details.orderId`).
+  - `GET /api/orders?email=` → `200 OrderSummaryView[]` (`[]` for a customer with no orders), sorted `createdAt desc, id desc`, at most 50 (no pagination, documented limitation). Same `emailSchema` as the request body; missing or invalid email → `400`; unknown email → `404 CUSTOMER_NOT_FOUND`.
+  - `OrderSummaryView` (`orders/services/order-summary.view.ts`): `id, createdAt, expiresAt, paymentStatus, orderStatus, currency, totalMinor, itemCount`; `itemCount` = Σ `quantity` (units, not lines).
 - Errors about products list every affected id, not just the first (`PRODUCT_NOT_FOUND`, `OUT_OF_STOCK`, `PRICE_NOT_AVAILABLE`: `details.productIds`).
 
 ## Pricing (pure functions in `orders/domain/pricing.ts`; never in the frontend)

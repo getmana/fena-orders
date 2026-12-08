@@ -44,7 +44,7 @@ The brief leaves some requirements open on purpose. This file records what was d
 
      | Status | Codes |
      |---|---|
-     | `404` | `PRODUCT_NOT_FOUND`, `CUSTOMER_NOT_FOUND` |
+     | `404` | `PRODUCT_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `ORDER_NOT_FOUND` |
      | `409` | `OUT_OF_STOCK`, `INVALID_TRANSITION` |
      | `422` | `PRICE_NOT_AVAILABLE`, `COUPON_NOT_AVAILABLE`, `COUPON_NOT_APPLICABLE`, `IDEMPOTENCY_KEY_REUSED` |
 
@@ -182,6 +182,8 @@ The brief asks for tests of the scenarios that matter most, not for a coverage p
 - **Mock webhooks are not signed.** Anyone who can reach the webhook URL could fake a payment result. Production: verify the provider's signature (HMAC of the raw body) and reject old timestamps.
 - **Exhausted provider retries mark the attempt `failed`** (`provider_unavailable`). In reality the outcome is unknown (the provider may have charged). Production: a reconciliation job asks the provider for the real status.
 - **No catalog pagination.** `GET /api/products` returns every product; the catalog is a small, fixed seed. Production: cursor pagination ordered by id.
+- **The order list has no pagination.** `GET /api/orders?email=` returns at most the 50 newest orders of the customer. Production: cursor pagination on `(createdAt, id)`.
+- **The email travels in the query string** of `GET /api/orders?email=`, so it can end up in access and proxy logs. This goes away with authentication: the list then comes from the signed-in customer, not a URL parameter.
 - **A confirmation email may rarely be sent twice** (relay crash before saving `publishedAt`, after the completed job was removed).
 
 ## Still to decide

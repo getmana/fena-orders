@@ -6,6 +6,13 @@ export const MAX_ORDER_LINES = 50;
 export const MAX_LINE_QUANTITY = 99;
 export const MAX_COUPON_CODE_LENGTH = 50;
 
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(MAX_EMAIL_LENGTH)
+  .pipe(z.email());
+
 const orderItemSchema = z.strictObject({
   productId: pgStringSchema.trim().min(1),
   quantity: z.int().min(1).max(MAX_LINE_QUANTITY),
@@ -30,7 +37,7 @@ const orderItemsSchema = z
   });
 
 export const orderRequestSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().max(MAX_EMAIL_LENGTH).pipe(z.email()),
+  email: emailSchema,
   items: orderItemsSchema,
   couponCode: pgStringSchema
     .trim()
