@@ -1,4 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
+import { pgStringSchema } from '../../validation/strings';
 import {
   ProductsService,
   type ProductView,
@@ -14,7 +15,9 @@ export class ProductsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string): Promise<ProductView> {
+  findOne(
+    @Param('id', { schema: pgStringSchema }) id: string,
+  ): Promise<ProductView> {
     return this.products.findOne(id);
   }
 }

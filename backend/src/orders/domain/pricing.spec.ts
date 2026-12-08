@@ -1,8 +1,4 @@
-import type {
-  Category,
-  Country,
-  Currency,
-} from '../../generated/prisma/enums';
+import type { Category, Country, Currency } from '../../generated/prisma/enums';
 import { expectDomainError } from '@test/helpers';
 import {
   priceOrder,

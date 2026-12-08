@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pgStringSchema } from '../../../validation/strings';
 
 export const MAX_EMAIL_LENGTH = 254;
 export const MAX_ORDER_LINES = 50;
@@ -6,7 +7,7 @@ export const MAX_LINE_QUANTITY = 99;
 export const MAX_COUPON_CODE_LENGTH = 50;
 
 const orderItemSchema = z.strictObject({
-  productId: z.string().trim().min(1),
+  productId: pgStringSchema.trim().min(1),
   quantity: z.int().min(1).max(MAX_LINE_QUANTITY),
 });
 
@@ -31,8 +32,7 @@ const orderItemsSchema = z
 export const orderRequestSchema = z.strictObject({
   email: z.string().trim().toLowerCase().max(MAX_EMAIL_LENGTH).pipe(z.email()),
   items: orderItemsSchema,
-  couponCode: z
-    .string()
+  couponCode: pgStringSchema
     .trim()
     .toUpperCase()
     .min(1)

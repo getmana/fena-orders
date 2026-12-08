@@ -1,8 +1,4 @@
-import type {
-  Category,
-  Country,
-  Currency,
-} from '../../generated/prisma/enums';
+import type { Category, Country, Currency } from '../../generated/prisma/enums';
 import { DomainError } from '../../errors/domain-error';
 
 // Destination standard rates (docs/DECISIONS.md, "Pricing and VAT").

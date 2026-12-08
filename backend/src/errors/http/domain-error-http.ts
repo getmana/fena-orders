@@ -21,7 +21,8 @@ export const DOMAIN_ERROR_HTTP: Record<DomainErrorCode, DomainErrorHttp> = {
   },
   INVALID_TRANSITION: {
     status: HttpStatus.CONFLICT,
-    message: "This action isn't available for the order right now. Refresh the page to see its latest status.",
+    message:
+      "This action isn't available for the order right now. Refresh the page to see its latest status.",
   },
   PRICE_NOT_AVAILABLE: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,

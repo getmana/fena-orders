@@ -108,6 +108,7 @@ Folders by feature; inside a feature, subfolders by who uses the code. Where a f
 src/
 ├── main.ts, worker.ts          entry points
 ├── config/, prisma/            shared infrastructure
+├── validation/strings.ts       shared Zod schemas, plain Zod only (pgStringSchema: rejects NUL, which Postgres text can't store)
 ├── errors/domain-error.ts      DomainError and its codes (no HTTP)
 ├── errors/http/                DomainError → status map, validation exception, global exception filter (API only)
 ├── api/api.module.ts           imports feature modules; lists every controller (http/)
@@ -133,10 +134,13 @@ orders/
 ```
 
 - Create a subfolder only when it gets a file; when it exists, it has the same name and meaning in every feature.
+- Feature modules depend one way: `orders/` may import `products/`, `customers/` and `outbox/`; none of them imports `orders/`. No `forwardRef`, and no `index.ts` barrels for modules or providers.
+- Every request string that reaches the database starts from `pgStringSchema` (`src/validation/strings.ts`), so a NUL character (U+0000, `\0`; not JS `null`) gives `400`, not a `500` from Postgres.
 - Import rules:
   - `domain/` imports only types and `src/errors/domain-error.ts`.
   - `services/` may import `domain/`, `prisma/`, `src/errors/domain-error.ts`, and other features' services (through their modules' exports); never `http/`, `jobs/` or `src/errors/http/`.
   - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
+  - `http/` and `jobs/` may import `src/validation/`; `validation/` imports only `zod`.
   - `ApiModule` never references `jobs/`; `WorkerModule` never references any `http/` folder, `src/errors/http/` included.
 - API conventions (reasons in `docs/DECISIONS.md`, "API conventions"):
   - Routes are under `/api`, except `/health` and `/webhooks/*`.

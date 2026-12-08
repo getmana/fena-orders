@@ -8,6 +8,6 @@ import { QuoteService } from './services/quote.service';
 @Module({
   imports: [PrismaModule, CustomersModule, ProductsModule],
   providers: [OrderPricingService, QuoteService],
-  exports: [PrismaModule, OrderPricingService, QuoteService],
+  exports: [OrderPricingService, QuoteService],
 })
 export class OrdersModule {}
