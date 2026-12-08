@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: fena
       POSTGRES_PASSWORD: fena
       POSTGRES_DB: fena
-    # Host port 5433, not 5432: avoids clashing with a locally installed Postgres or another project.
+    # Host port 55432, not 5432: avoids clashing with a locally installed Postgres or another project.
     ports:
       - "55432:5432"
     volumes:

@@ -163,6 +163,6 @@ orders/
   - A method that takes the db client (`db` / `tx`) uses only it for queries, never `this.prisma`: a query through `this.prisma` runs outside the caller's transaction and doesn't roll back with it.
 - BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors.
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
-- `PrismaClient` is created once per process: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`, imported from `src/generated/prisma/client`.
+- `PrismaClient` is created once per process (`PrismaService`): `new PrismaClient({ adapter: new PrismaPg({ connectionString, options: '-c timezone=UTC' }) })`, imported from `src/generated/prisma/client`. Keep the UTC session pin: in a session with another time zone the adapter shifts `timestamptz` values by the offset, so deadlines would be off by hours (`docs/DECISIONS.md`, "Schema conventions" #3).
 - Raw SQL uses the database's snake_case names (`orders.payment_status`, `products.in_stock`).
 - Prisma errors: unique violation `P2002` is caught only on the duplicate-webhook path; a CHECK violation `P2039` is never caught (it means a bug).
