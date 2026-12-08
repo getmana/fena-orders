@@ -143,7 +143,9 @@ orders/
   - Validate with Zod schemas on the parameter (`@Body({ schema })`, `@Param('id', { schema })`); the global `StandardSchemaValidationPipe` answers `400 VALIDATION_ERROR`.
   - Business errors: throw `DomainError(code, details?)`, never an `HttpException`. A new code needs a status in `src/errors/http/domain-error-http.ts` (the compiler enforces it).
   - Every error body is `{ code, message, details? }`; unknown errors are `500 INTERNAL_ERROR` without internals.
-  - Response types are `<Name>View`, defined in the service file and built from an explicit Prisma `select` (a new column never reaches the API by accident); never return a full row. `Dto` names are only for request schemas in `http/dto/`.
+  - Response types are `<Name>View`, returned by services and built from an explicit Prisma `select` (a new column never reaches the API by accident); never return a full row. `Dto` names are only for request schemas in `http/dto/`.
+    - A View that is the payload of a `select` (no mapper) is defined in the service file.
+    - A View built by a mapper lives with its mapper in a sibling `services/<name>.view.ts` (e.g. `quote.view.ts`: `QuoteView`, `toQuoteView`), never in `http/`.
   - No pagination on the catalog (documented limitation).
 - No repository layer: services use `PrismaService` directly. Services own the transactions; helpers that take part in one receive the transaction client (`tx: Prisma.TransactionClient`) as a parameter, e.g. `reserveStock(tx, items)`.
   - A method that takes the db client (`db` / `tx`) uses only it for queries, never `this.prisma`: a query through `this.prisma` runs outside the caller's transaction and doesn't roll back with it.

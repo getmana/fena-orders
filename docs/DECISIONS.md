@@ -53,6 +53,7 @@ The brief leaves some requirements open on purpose. This file records what was d
    - anything else is logged with its stack and answered `500 INTERNAL_ERROR`, with no internal details.
 
    `DomainError` itself knows nothing about HTTP, so domain code and the worker never depend on the HTTP layer.
+4. **Responses are `<Name>View` types returned by services, never full rows.** A View built directly from an explicit Prisma `select` (e.g. `ProductView`) stays in its service file: the type is the select's payload, so there is nothing else to keep. A View built by a mapper from several records (e.g. `QuoteView`) lives with its mapper in a sibling `services/<name>.view.ts`, so the service keeps only the use case and the response shape changes in one place. Not in `http/`: services return Views, and `services/` never imports from `http/`.
 
 ## Orders
 

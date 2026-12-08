@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import { QuoteService, type QuoteView } from '../services/quote.service';
+import { QuoteService } from '../services/quote.service';
+import type { QuoteView } from '../services/quote.view';
 import { orderRequestSchema, type OrderRequestDto } from './dto';
 
 @Controller('orders')
