@@ -43,6 +43,16 @@ export class OrderPricingService {
     request: PricingRequest,
   ): Promise<PricingResult> {
     const customer = await this.customers.findByEmail(db, request.email);
+    return this.priceForCustomer(db, customer, request);
+  }
+
+  // For callers that already loaded the customer (order creation needs its id
+  // for the idempotency lock before pricing).
+  async priceForCustomer(
+    db: Prisma.TransactionClient,
+    customer: PricingCustomer,
+    request: PricingRequest,
+  ): Promise<PricingResult> {
     const products = await this.products.findForPricing(
       db,
       request.items.map((item) => item.productId),

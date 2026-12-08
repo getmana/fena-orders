@@ -5,7 +5,8 @@ export type DomainErrorCode =
   | 'INVALID_TRANSITION'
   | 'PRICE_NOT_AVAILABLE'
   | 'COUPON_NOT_AVAILABLE'
-  | 'COUPON_NOT_APPLICABLE';
+  | 'COUPON_NOT_APPLICABLE'
+  | 'IDEMPOTENCY_KEY_REUSED';
 
 export class DomainError extends Error {
   constructor(

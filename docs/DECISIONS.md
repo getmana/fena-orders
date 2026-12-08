@@ -24,7 +24,7 @@ The brief leaves some requirements open on purpose. This file records what was d
 3. **Timestamps are `timestamptz`**, so comparisons with `now()` don't depend on the server's time zone.
 4. **`ProcessedWebhookEvent.attemptId` is a real foreign key**: a webhook for an unknown attempt is rejected (`400`) before any transaction.
 5. **The outbox index is a plain `(publishedAt, createdAt)`.** A partial index on unpublished rows would be smaller at scale; noted for production.
-6. **Database errors the code handles:** a unique violation surfaces as Prisma `P2002` (idempotency replay, duplicate webhook); a `CHECK` violation as `P2039`, which is never caught and means a bug.
+6. **Database errors the code handles:** a unique violation surfaces as Prisma `P2002`, caught only for a duplicate webhook (idempotency replays are found by a lookup under a lock, see "Payments, outbox and idempotency" #1); a `CHECK` violation as `P2039`, which is never caught and means a bug.
 
 ## Code structure
 
@@ -46,7 +46,7 @@ The brief leaves some requirements open on purpose. This file records what was d
      |---|---|
      | `404` | `PRODUCT_NOT_FOUND`, `CUSTOMER_NOT_FOUND` |
      | `409` | `OUT_OF_STOCK`, `INVALID_TRANSITION` |
-     | `422` | `PRICE_NOT_AVAILABLE`, `COUPON_NOT_AVAILABLE`, `COUPON_NOT_APPLICABLE` |
+     | `422` | `PRICE_NOT_AVAILABLE`, `COUPON_NOT_AVAILABLE`, `COUPON_NOT_APPLICABLE`, `IDEMPOTENCY_KEY_REUSED` |
 
    - failed validation is `400 VALIDATION_ERROR` with `details = [{ path, message }]` (`path` like `items.0.quantity`, at most 20 entries);
    - any other `HttpException` (unknown route, malformed JSON, health `503`) keeps its status, with the status name as `code` (`NOT_FOUND`, `BAD_REQUEST`, `SERVICE_UNAVAILABLE`);
@@ -77,9 +77,25 @@ The brief leaves some requirements open on purpose. This file records what was d
    - `POST /orders`: `Order.idempotencyKey` + `Order.requestHash`, `@@unique([customerId, idempotencyKey])`;
    - `POST /orders/:id/pay` and `/refund`: `PaymentAttempt.idempotencyKey`, `@@unique([orderId, idempotencyKey])`.
 
-   A retry with the same key hits the unique index, and the API returns the existing row. If two identical requests arrive at once, Postgres makes the second insert wait for the first to commit; the second transaction then fails and rolls back (including its stock reservation), and the API returns what the first created. Missing key → `400`. Same key with a different body (request hash mismatch) → `422`, which also stops a guessed key from returning another customer's order. Validation errors are not stored, so the client can fix the request and retry. The frontend creates a key per user action (`crypto.randomUUID()`) and reuses it only for retries of that same action.
+   **Order creation is lock → look up → act**, in one transaction:
+   1. find the customer by email;
+   2. `pg_advisory_xact_lock(hashtextextended('<customerId>:<key>', 0))`: a transaction-scoped lock on this key, released at commit or rollback;
+   3. look up the order by `(customerId, key)`: same request hash → return it (`201`, a replay); different hash → `422 IDEMPOTENCY_KEY_REUSED`;
+   4. otherwise price, reserve stock and the coupon, and insert the order.
+
+   Why: two identical requests that arrive at once both pass step 3 if nothing serialises them, then both reserve stock and the coupon. With the lock, the second waits at step 2 until the first commits, then finds its order at step 3 (Read Committed: each statement sees what was committed before it started) and replays it. A duplicate gets the same order, never a `409` or a `422` caused by its own twin's reservation. The unique index on `(customer_id, idempotency_key)` stays as a safety net: after the lock, a `P2002` means a bug and isn't caught. The 64-bit hash can collide; that only makes two unrelated requests wait for each other, because step 3 uses the real key.
+
+   Rejected alternatives:
+   - *Let the second insert hit the unique index, then look the order up again after the failure.* The first failure is often not the unique index: the duplicate first blocks on the same stock or coupon row and fails with `OUT_OF_STOCK` or `COUPON_NOT_AVAILABLE` once the first commits. To replay correctly it would have to catch every error, start a new transaction (the failed one is aborted) and look up the key. The duplicate also does all the work only to throw it away.
+   - *Lock the customer row* (`SELECT … FOR UPDATE`). It works, but it serialises all of a customer's orders, not only duplicates, and it puts the customer row first in the lock order, while counters lock it last (see #10).
+
+   **Pay and refund** follow the same idea with a row lock, because the order already exists: `SELECT … FOR UPDATE` the order first, then look up the attempt by `(orderId, key)`, then run the conditional status update. Without the row lock, a simultaneous duplicate would miss the attempt (not committed yet), then find the status already changed by its twin and get `409` instead of a replay.
+
+   Missing or non-UUID key → `400 VALIDATION_ERROR`. Keys are lowercased (UUIDs are case-insensitive). Same key with a different body (request hash mismatch) → `422`, which also stops a guessed key from returning another customer's order. The request hash is SHA-256 of the validated email, coupon code and items sorted by product id. Validation errors are not stored, so the client can fix the request and retry. The frontend creates a key per user action (`crypto.randomUUID()`) and reuses it only for retries of that same action.
 
    Alternative considered (option A): a generic `IdempotencyKey` table that saves the first response and replays it, with an in-progress lock and 24-hour cleanup (Stripe's approach). It's one mechanism for every endpoint, but it's much more code. Every mutating endpoint here creates exactly one row, so B is enough. Keys need no cleanup because they're part of the record.
+
+   The official `@nestjs/idempotency` package implements option A and was rejected for two reasons. A duplicate that arrives while the first request is still running gets `409 IDEMPOTENCY_KEY_IN_USE`, not the order. Its record is also written after the handler, outside the business transaction, so a crash between the two can let a retry create a second order.
 2. **`PaymentAttempt` holds both payments and refunds** (`type: payment | refund`), because they share the same lifecycle: requested → answered by webhook. Fields: `status` (`pending | succeeded | failed`), `amountMinor`, `currency`, `idempotencyKey`, `simulatedOutcome`, `providerReference`, `failureReason`, `createdAt`, `completedAt`. **The attempt id is the idempotency key sent to the provider**, so every technical retry of that request reuses it. Alternative: a separate `Refund` table, with clearer names but duplicated logic.
 3. **Two kinds of retry, counted in different places:**
    - **Customer retry** (after a declined payment): a new Pay request, a new `PaymentAttempt` row with a new key. Only the customer starts it; declined payments are never retried automatically. The number of attempts is the number of rows for the order. The 10-minute expiry is the only limit.
@@ -93,6 +109,7 @@ The brief leaves some requirements open on purpose. This file records what was d
 7. **Simulation:** `simulatedOutcome` is used for both payments and refunds ("Pay: simulate success / failure", "Refund: simulate success / failure"), so the `refunding → paid` path can be demonstrated.
 8. **Side effects belong to a transition, not to the status reached.** `completedOrdersCount + 1` and the `confirmation_email` outbox row happen only on `processing → paid`. `refunding → paid` (a failed refund) has no side effects: the order was already counted and confirmed when it was first paid, so re-applying them would count it twice and send a second confirmation.
 9. **A payment that fails after the deadline goes `processing → failed → expired`**, as two transitions in one transaction; `processing → expired` stays forbidden in the state machine. This keeps one invariant with no exception: an order with a payment in flight is never expired directly, so the sweeper or a bug can never expire an order whose payment might still succeed. The expiry side effects (counter, stock, coupon) then run through the one `failed → expired` path the sweeper also uses.
+10. **Lock order, everywhere: order → products (sorted by id) → coupon → customer.** Every transaction that locks more than one of these takes them in this order, so two transactions can never wait on each other in a cycle (deadlock). Order creation takes its advisory key lock first; the new order row itself conflicts with nobody. The sweeper expires each order in its own transaction, so it never holds two orders' locks at once.
 
 ## Pricing and VAT
 
@@ -136,7 +153,7 @@ The brief leaves some requirements open on purpose. This file records what was d
 2. **Catalog pages** are Server Components cached with ISR, and each product carries prices in all currencies. The currency switcher and price display are small client components. The server never reads the currency from a cookie or `searchParams`, because either would make the route dynamic and uncacheable.
 3. **Cart page:** editable quantities, prices in the display currency marked "excl. VAT", and a "Proceed to checkout" link. No backend call.
 4. **Checkout page:** the customer enters their email, and the page calls `POST /api/orders/quote { email, items, couponCode? }`. The quote saves nothing, reserves nothing and starts no timer. It returns the breakdown in the customer's currency, or errors (unknown email, ineligible coupon, out of stock, no price in that currency). It answers `200` (it creates nothing). Its stock check is advisory: order creation checks again with the conditional decrement. Errors are checked in this order, and only the first is returned: validation `400` → unknown customer `404` → unknown products `404` (all listed) → unavailable coupon `422` → no price / coupon matches no line `422` → out of stock `409` (all short products listed; products that allow backorders are never short). The response holds the breakdown, the currency, delivery country and VAT rate, and the applied coupon's terms; never the customer's name or id, or their other coupons. Applying or removing a coupon, or changing a quantity, re-quotes. The switcher is hidden from this point.
-5. **Place order:** `POST /api/orders` with an `Idempotency-Key`. In one transaction the backend re-prices from scratch (the quote is never trusted), reserves stock and the coupon, and saves the order and its snapshot. `expiresAt` starts here. Optional: the client sends `expectedTotalMinor` and gets `409` if the price changed.
+5. **Place order:** `POST /api/orders` with an `Idempotency-Key`. In one transaction the backend re-prices from scratch (the quote is never trusted), reserves stock and the coupon, and saves the order and its snapshot. `createdAt` and `expiresAt` (+10 min) both come from the database's `now()`. There is no `expectedTotalMinor` check: the customer sees the final total on the order page before paying.
 6. **After creation, an order is immutable** except for `paymentStatus`.
 
 ## Testing approach

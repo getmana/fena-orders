@@ -36,4 +36,9 @@ export const DOMAIN_ERROR_HTTP: Record<DomainErrorCode, DomainErrorHttp> = {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     message: 'Coupon does not apply to any product in the order',
   },
+  IDEMPOTENCY_KEY_REUSED: {
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    message:
+      'An order was already placed from this checkout with different details. Check your orders before trying again.',
+  },
 };

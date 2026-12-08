@@ -33,6 +33,17 @@ export type PricingProduct = Prisma.ProductGetPayload<{
   select: typeof PRICING_PRODUCT_SELECT;
 }>;
 
+export type StockItem = { productId: string; quantity: number };
+
+// Code-unit order, not localeCompare: every process must sort ids the same way.
+// Also used to normalise the order request hash.
+export const sortByProductId = <T extends StockItem>(
+  items: readonly T[],
+): T[] =>
+  [...items].sort((a, b) =>
+    a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0,
+  );
+
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -69,5 +80,32 @@ export class ProductsService {
       throw new DomainError('PRODUCT_NOT_FOUND', { productIds: missing });
     }
     return productIds.map((id) => byId.get(id) as PricingProduct);
+  }
+
+  // Conditional decrement per product, in sorted id order so concurrent
+  // multi-item orders lock rows in the same order and can't deadlock. Tries
+  // every product before failing, so the error lists all short ids.
+  // 0 rows updated means short: unknown ids were already rejected by pricing.
+  async reserveStock(
+    tx: Prisma.TransactionClient,
+    items: readonly StockItem[],
+  ): Promise<void> {
+    const shortIds: string[] = [];
+    for (const { productId, quantity } of sortByProductId(items)) {
+      const { count } = await tx.product.updateMany({
+        where: {
+          id: productId,
+          OR: [
+            { inStock: { gte: quantity } },
+            { allowSellingWhenOutOfStock: true },
+          ],
+        },
+        data: { inStock: { decrement: quantity } },
+      });
+      if (count === 0) shortIds.push(productId);
+    }
+    if (shortIds.length > 0) {
+      throw new DomainError('OUT_OF_STOCK', { productIds: shortIds });
+    }
   }
 }

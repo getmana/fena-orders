@@ -32,4 +32,20 @@ export class CouponsService {
     }
     return coupon;
   }
+
+  // Single use: marks the coupon used with a conditional update. 0 rows means
+  // another order took it since pricing read it (docs/DECISIONS.md, "Coupons").
+  async reserve(
+    tx: Prisma.TransactionClient,
+    customerId: string,
+    couponId: string,
+  ): Promise<void> {
+    const { count } = await tx.coupon.updateMany({
+      where: { id: couponId, customerId, expired: false },
+      data: { expired: true },
+    });
+    if (count === 0) {
+      throw new DomainError('COUPON_NOT_AVAILABLE');
+    }
+  }
 }

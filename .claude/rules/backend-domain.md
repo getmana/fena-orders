@@ -36,15 +36,17 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 
 ## Order creation and quote
 
-- `POST /api/orders` (+ `Idempotency-Key`), in one transaction:
-  1. validate: repeated `productId`s → `400`; `quantity` is a positive integer with an upper cap;
-  2. find the customer by email (lowercased);
-  3. price from scratch (never trust client totals or the quote);
-  4. reserve stock: conditional decrement `WHERE in_stock >= q OR allow_selling_when_out_of_stock`, products in sorted id order (avoids deadlocks);
-  5. reserve the coupon: `UPDATE coupons SET expired = true WHERE id AND customer_id AND expired = false`;
-  6. insert the order with its snapshot, `idempotencyKey` and `requestHash`.
+- `POST /api/orders` (+ `Idempotency-Key`, a UUID) → `201`, for a new order and for a replay. Validation first (body schema; missing or non-UUID key → `400`), then **lock → look up → act** in one transaction (`orders/services/order-creation.service.ts`):
+  1. find the customer by email (lowercased);
+  2. `pg_advisory_xact_lock(hashtextextended('<customerId>:<key>', 0))` via `$executeRaw` (`$queryRaw` can't read the `void` result);
+  3. look up `(customerId, idempotencyKey)`: same `requestHash` → return that order; different → `IDEMPOTENCY_KEY_REUSED` (`422`);
+  4. price from scratch with `OrderPricingService` (never trust client totals or the quote);
+  5. `ProductsService.reserveStock(tx, items)`: one conditional decrement per product (`WHERE in_stock >= q OR allow_selling_when_out_of_stock`) in sorted id order; try them all, then `OUT_OF_STOCK` listing every short id;
+  6. `CouponsService.reserve(tx, …)`: `SET expired = true WHERE id AND customer_id AND expired = false`; 0 rows → `COUPON_NOT_AVAILABLE`;
+  7. insert the order and items with the snapshot, `idempotencyKey` and `requestHash`; `createdAt` and `expiresAt` (+10 min) both from the database's `now()`.
 
-  Zero rows updated in 4 or 5 → roll back with a clear error. After creation an order is immutable except for `paymentStatus`.
+  Any error rolls back the whole transaction. Don't catch `P2002` here: after the lock, a unique violation is a bug. `requestHash` = SHA-256 of email, `couponCode` and items sorted by `productId`. After creation an order is immutable except for `paymentStatus`. No `expectedTotalMinor`: the customer sees the final total before paying.
+- `OrderView` (`orders/services/order.view.ts`) never includes the customer id, email, idempotency key or request hash.
 - Request schema (`orders/http/dto/order-request.dto.ts`, shared by quote and creation): strict objects (unknown keys → `400`); `email` trimmed, lowercased, ≤ 254 chars; `items` 1–50, `productId` trimmed and non-empty, `quantity` integer 1–99, repeated `productId` → `400`; `couponCode` optional, trimmed, uppercased, 1–50 chars.
 - Pricing service (`orders/services/order-pricing.service.ts`) takes the db client (`Prisma.TransactionClient`): loads customer, products, coupon, calls `priceOrder`. No stock check there: creation reserves stock with the conditional UPDATE.
 - `POST /api/orders/quote { email, items, couponCode? }` → `200`: the pricing service plus an advisory stock check (`OUT_OF_STOCK` lists all short ids, skips `allowSellingWhenOutOfStock`). **No writes**, no reservations. Never returns the customer's name, id or other coupons.
@@ -67,10 +69,11 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 ## Pay, refund, webhook
 
 - `POST /api/orders/:id/pay { simulatedOutcome }` (+ `Idempotency-Key`), in one transaction:
-  1. an attempt with `(orderId, idempotencyKey)` exists → return it (replay);
-  2. `UPDATE orders SET payment_status = 'processing' WHERE id AND payment_status IN ('unpaid','failed') AND expires_at > now()`; 0 rows → `409` with the current status;
-  3. insert `PaymentAttempt` (`type: payment`, `pending`) and outbox row `payment_requested { attemptId }`;
-  4. return `202`.
+  1. `SELECT … FROM orders WHERE id = $1 FOR UPDATE` (serialises concurrent requests for the order; without it a simultaneous duplicate gets `409` instead of a replay);
+  2. an attempt with `(orderId, idempotencyKey)` exists → return it (replay);
+  3. `UPDATE orders SET payment_status = 'processing' WHERE id AND payment_status IN ('unpaid','failed') AND expires_at > now()`; 0 rows → `409` with the current status;
+  4. insert `PaymentAttempt` (`type: payment`, `pending`) and outbox row `payment_requested { attemptId }`;
+  5. return `202`.
 - `POST /api/orders/:id/refund { simulatedOutcome }`: same shape, `paid → refunding`, attempt `type: refund`, outbox `refund_requested`. Full refunds only (`totalMinor`).
 - `POST /webhooks/payments { eventId, attemptId, outcome }`: unknown `attemptId` → `400`; otherwise, in one transaction:
   1. insert `ProcessedWebhookEvent(eventId)`; unique violation → `200`, stop;
@@ -86,7 +89,8 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 - Mutating endpoints require an `Idempotency-Key`, stored as a unique column on the row the request creates (`Order`, `PaymentAttempt`).
   - Retry with the same key → return the existing row.
   - Missing key → `400`. Same key, different body (request hash mismatch) → `422`.
-  - After a unique violation (`P2002`), read the existing row in a new query: the transaction is already aborted.
+  - Lock → look up → act: take a lock first (advisory lock on `(customer, key)` for creation; the order row `FOR UPDATE` for Pay/Refund), then look up the key, then act. The unique index is only a safety net; never catch its `P2002`.
+- Lock order, everywhere: order → products (sorted by id) → coupon → customer. The sweeper expires each order in its own transaction.
 - Provider calls use the attempt id as the idempotency key, so retries reuse it.
 - Workers re-check state before acting (e.g. skip an attempt that is no longer `pending`).
 
@@ -157,4 +161,4 @@ orders/
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
 - `PrismaClient` is created once per process: `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })`, imported from `src/generated/prisma/client`.
 - Raw SQL uses the database's snake_case names (`orders.payment_status`, `products.in_stock`).
-- Prisma errors: unique violation `P2002` is caught only on the idempotency-replay and duplicate-webhook paths; a CHECK violation `P2039` is never caught (it means a bug).
+- Prisma errors: unique violation `P2002` is caught only on the duplicate-webhook path; a CHECK violation `P2039` is never caught (it means a bug).
