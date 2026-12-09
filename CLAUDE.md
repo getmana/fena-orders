@@ -26,7 +26,12 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
   - `npm run build`, `npm run lint`
   - `npm run typecheck`: type-checks `src/`, `test/` and `prisma/`; nothing else checks test types (the build covers `src/` only, oxlint runs lint rules, not the compiler)
   - tests: see `.claude/rules/testing.md`
-- Frontend: TODO once scaffolded (Stage 7, step 1 fills this in).
+- Frontend (`frontend/`, needs `frontend/.env` and the API on 3001):
+  - `npm install`
+  - `npm run dev`: Next.js on port 3000
+  - `npm run build`, then `npm run start`
+  - `npm run lint`
+  - `npm run typecheck`: `next typegen && tsc --noEmit` (route types must exist before `tsc`)
 
 ## Local ports and environment
 
