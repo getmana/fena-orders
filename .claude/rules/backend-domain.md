@@ -107,10 +107,12 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
 - Timers (`@Cron`) only trigger a check against the database; a deadline or any state is never held in a timer (no `setTimeout` per order).
 - Queues (`src/queues/`, names in `queue-names.ts`, options in `queues.module.ts`), both with `removeOnFail: false` and completed jobs kept for a day (`removeOnComplete: { age: 86400 }`) so a re-enqueued duplicate is ignored:
   - `payment-requests`: 5 attempts, exponential backoff from 1 s;
-  - `email`: 5 attempts, exponential backoff from 2 s.
+  - `email`: 5 attempts, exponential backoff from 2 s;
+  - `mock-provider-webhooks` (the simulated provider's own queue, filled by `MockPaymentProvider`, not the relay): 10 attempts, exponential backoff from 1 s, 2 s delay, `jobId` = the idempotency key.
 - Two kinds of retry, never mix them:
   - customer retry after a decline = new Pay request = new `PaymentAttempt` row; declines are never retried automatically;
   - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `processing → failed` (then `failed → expired` in the same transaction if past the deadline).
+  - `orders/jobs/payment-request.processor.ts` (concurrency 10): skip an attempt that is no longer `pending`; only `provider.request()` sits in the `try`; log every failed call as `call n/max`; `ProviderRejectedError` → `fail(provider_rejected)` + `UnrecoverableError`; any other error → on the last call (`job.attemptsMade + 1 >= job.opts.attempts`) `fail(provider_unavailable)`, always rethrow. Save `providerReference` after the `try`. Never give up in `@OnWorkerEvent('failed')`: it fires once, after the job is in the failed set, so a crash there leaves the order `processing` for good.
 - Exhausted email jobs stay in BullMQ's failed set (the DLQ).
 
 ## Module structure
@@ -133,7 +135,7 @@ src/
 ├── products/                   products, prices, stock reservation
 ├── customers/                  customer lookup by email, order counters, coupons
 ├── outbox/                     outbox writes (services/) and the relay (jobs/)
-├── payment-provider/           PaymentProvider interface + MockPaymentProvider
+├── payment-provider/           PaymentProvider abstract class (DI token) + errors, MockPaymentProvider, jobs/ (mock webhook sender); imported only by WorkerModule
 └── mailer/                     Mailer interface + mock mailer
 ```
 
@@ -155,6 +157,7 @@ orders/
   - `domain/` imports only types, `src/errors/domain-error.ts` and `src/errors/invariant-violation.error.ts`.
   - `services/` may import `domain/`, `prisma/`, `src/errors/domain-error.ts`, `src/errors/invariant-violation.error.ts`, and other features' services (through their modules' exports); never `http/`, `jobs/` or `src/errors/http/`.
   - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
+  - `orders/jobs/` may import `payment-provider/` (the abstract `PaymentProvider` and its errors), never `MockPaymentProvider`. `payment-provider/` never imports `orders/`.
   - `http/` and `jobs/` may import `src/validation/`; `validation/` imports only `zod`.
   - `ApiModule` never references `jobs/`; `WorkerModule` never references any `http/` folder, `src/errors/http/` included.
 - API conventions (reasons in `docs/DECISIONS.md`, "API conventions"):

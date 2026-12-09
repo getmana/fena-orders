@@ -34,6 +34,7 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
 6. Email failure: with the mock mailer always failing, the order stays `paid` and the job ends in the failed set.
 7. One HTTP smoke test of the happy path: quote → place order → pay → webhook → `paid`.
 8. Outbox relay: a row published, then its `published_at` reset to `null` (a relay crash after enqueueing), then published again → exactly one job in the queue. Build the testing module from `AppConfigModule`, `QueuesModule`, `PrismaModule` and `OutboxRelay`, not `WorkerModule`, so no timers run; empty the test queues in `beforeEach` with `obliterate` (completed and failed jobs too).
+9. Payment request, retries exhausted: with a provider that always fails (`ProviderUnavailableError`), `process()` called with a job on its last attempt → attempt `failed` (`provider_unavailable`), order `failed`. Build the testing module from `AppConfigModule`, `PrismaModule`, `OrdersModule`, the processor and a stub `PaymentProvider`; no BullMQ worker runs.
 
 ## How to write them
 
