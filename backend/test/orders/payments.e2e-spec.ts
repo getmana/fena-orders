@@ -73,10 +73,7 @@ describe('Pay, refund and payment webhook', () => {
     attemptId: string,
     outcome: WebhookOutcome,
     eventId = randomUUID(),
-  ) =>
-    http()
-      .post('/webhooks/payments')
-      .send({ eventId, attemptId, outcome });
+  ) => http().post('/webhooks/payments').send({ eventId, attemptId, outcome });
 
   // Pay, then the provider's webhook with the given outcome.
   const payAndSettle = async (orderId: string, outcome: WebhookOutcome) => {
@@ -210,9 +207,7 @@ describe('Pay, refund and payment webhook', () => {
     );
     const refundAttemptId = await pendingAttemptId(orderId, 'refund');
 
-    expect((await postWebhook(refundAttemptId, 'failed')).status).toBe(
-      HTTP_OK,
-    );
+    expect((await postWebhook(refundAttemptId, 'failed')).status).toBe(HTTP_OK);
 
     expect(await paymentStatusOf(orderId)).toBe('paid');
     expect(await attemptOf(refundAttemptId)).toEqual({

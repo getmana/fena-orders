@@ -58,15 +58,13 @@ describe('Payment request processor', () => {
   it('on the last call, a provider that is still down fails the attempt and the order', async () => {
     const customer = await createCustomer(prisma);
     const product = await createProduct(prisma);
-    const order = await moduleRef
-      .get(OrderCreationService)
-      .create(
-        {
-          email: customer.email,
-          items: [{ productId: product.id, quantity: 1 }],
-        },
-        randomUUID(),
-      );
+    const order = await moduleRef.get(OrderCreationService).create(
+      {
+        email: customer.email,
+        items: [{ productId: product.id, quantity: 1 }],
+      },
+      randomUUID(),
+    );
     await moduleRef
       .get(PaymentRequestService)
       .pay(order.id, 'success', randomUUID());

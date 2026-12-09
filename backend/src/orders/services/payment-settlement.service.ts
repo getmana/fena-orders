@@ -3,10 +3,7 @@ import { CustomersService } from '../../customers/services/customers.service';
 import { DomainError } from '../../errors/domain-error';
 import { InvariantViolationError } from '../../errors/invariant-violation.error';
 import type { Prisma } from '../../generated/prisma/client';
-import type {
-  AttemptStatus,
-  AttemptType,
-} from '../../generated/prisma/enums';
+import type { AttemptStatus, AttemptType } from '../../generated/prisma/enums';
 import { OutboxService } from '../../outbox/services/outbox.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { assertTransition } from '../domain/order-state-machine';
@@ -23,7 +20,8 @@ export type PaymentWebhookEvent = {
 };
 
 /** Why the worker gave up on a provider call (docs/DECISIONS.md, #3). */
-export type ProviderFailureReason = 'provider_rejected' | 'provider_unavailable';
+export type ProviderFailureReason =
+  'provider_rejected' | 'provider_unavailable';
 
 type AttemptResult =
   | { status: 'succeeded'; failureReason: null }
