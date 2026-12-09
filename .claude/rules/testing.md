@@ -25,10 +25,12 @@ The assessment values the **choice of scenarios** over coverage. Write only the 
    - an overdue `unpaid` order → `expired`, stock and coupon released, `abandonedOrdersCount` + 1;
    - two sweeps at once apply the effects only once;
    - a `processing` order is left alone.
-5. Webhook:
+5. Pay, refund and webhook:
    - success → `paid`, `completedOrdersCount` + 1, a `confirmation_email` outbox row;
    - the same event delivered twice → no second effect;
-   - failure after the deadline → `expired`.
+   - failure after the deadline → `expired`;
+   - two simultaneous Pays with the same key → both `202`, one attempt, one outbox row;
+   - failed refund → `paid` again, no second email row, `completedOrdersCount` unchanged.
 6. Email failure: with the mock mailer always failing, the order stays `paid` and the job ends in the failed set.
 7. One HTTP smoke test of the happy path: quote → place order → pay → webhook → `paid`.
 8. Outbox relay: a row published, then its `published_at` reset to `null` (a relay crash after enqueueing), then published again → exactly one job in the queue. Build the testing module from `AppConfigModule`, `QueuesModule`, `PrismaModule` and `OutboxRelay`, not `WorkerModule`, so no timers run; empty the test queues in `beforeEach` with `obliterate` (completed and failed jobs too).

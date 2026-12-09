@@ -19,6 +19,11 @@ export const DOMAIN_ERROR_HTTP: Record<DomainErrorCode, DomainErrorHttp> = {
     status: HttpStatus.NOT_FOUND,
     message: 'Order not found',
   },
+  // 400, not 404: the provider sent an attempt id we never issued.
+  PAYMENT_ATTEMPT_NOT_FOUND: {
+    status: HttpStatus.BAD_REQUEST,
+    message: 'Payment attempt not found',
+  },
   OUT_OF_STOCK: {
     status: HttpStatus.CONFLICT,
     message: 'Not enough stock for one or more products',

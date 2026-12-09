@@ -79,11 +79,13 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
   2. look up the attempt by `(orderId, idempotencyKey)`: same `type` and `simulatedOutcome` → replay (current `OrderView`); otherwise `IDEMPOTENCY_KEY_REUSED` (`422`);
   3. conditional `UPDATE orders SET payment_status = <target>, updated_at = now() WHERE id AND payment_status = ANY(sourcesOf(<target>))`; Pay (`→ processing`, from `unpaid | failed`) also requires `expires_at > now()`; Refund is `paid → refunding`. 0 rows → `409 ORDER_NOT_PAYABLE` / `ORDER_NOT_REFUNDABLE`, `details: { paymentStatus }`;
   4. insert `PaymentAttempt` (`type: payment | refund`, `pending`, `amountMinor = totalMinor`: full payments and refunds only) and outbox row `payment_requested` / `refund_requested { attemptId }`.
-- `POST /webhooks/payments { eventId, attemptId, outcome }`: unknown `attemptId` → `400`; otherwise, in one transaction:
-  1. insert `ProcessedWebhookEvent(eventId)`; unique violation → `200`, stop;
-  2. `UPDATE payment_attempts SET status, completed_at = now() WHERE id AND status = 'pending'`; 0 rows → `200`, stop;
-  3. apply the order transition and its side effects;
-  4. return `200`.
+- `POST /webhooks/payments { eventId, attemptId, outcome: 'succeeded' | 'failed' }` → `200` (`orders/http/payment-webhooks.controller.ts`, `orders/services/payment-settlement.service.ts`). Schema not strict (providers add fields); `eventId` from `pgStringSchema`, 1–255 chars, not trimmed; `attemptId` a UUID. Processed synchronously (one short transaction).
+  1. Before the transaction: unknown `attemptId` → `400 PAYMENT_ATTEMPT_NOT_FOUND`.
+  2. In one transaction: `processedWebhookEvent.createMany({ skipDuplicates: true })`; count 0 → duplicate, `200`, stop.
+  3. `settle(tx, attemptId, result)`: `UPDATE payment_attempts SET status, failure_reason, completed_at = now() WHERE id AND status = 'pending' RETURNING order_id, type`. 0 rows → `false`, no effects; if the stored outcome differs from the reported one, log an error (manual review: possible charge on a failed order).
+  4. Order transition from the explicit map in `orders/domain/settlement-transitions.ts` (payment `processing → paid | failed`, refund `refunding → refunded | paid`; never `sourcesOf('paid')`, which includes both): `assertTransition`, then `UPDATE orders … WHERE id AND payment_status = <from>`. 0 rows → `InvariantViolationError` (rolls back).
+  5. Only `processing → paid` adds `completedOrdersCount + 1` and the `confirmation_email` outbox row. After `processing → failed`: `OrderExpiryService.expireIfOverdue(tx, orderId)`.
+- `failure_reason`: `declined` (webhook), `provider_rejected` / `provider_unavailable` (worker, via `PaymentSettlementService.fail(attemptId, reason)`, same `settle` in its own transaction).
 - Confirmation emails go to the customer's **current** email. Email never delays or changes payment status.
 - `simulatedOutcome` (`success | failure`) is acted on only by `MockPaymentProvider`. The one domain read is the replay comparison in `PaymentRequestService` (same request = same body). Never return it from the API. Mock webhooks are not signed (documented limitation).
 - Without authentication, orders are looked up by email or id (documented production gap).
@@ -94,7 +96,7 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
   - Retry with the same key → return the existing row.
   - Missing key → `400`. Same key, different body (request hash mismatch for creation; different `type` or `simulatedOutcome` for Pay/Refund) → `422`.
   - Lock → look up → act: take a lock first (advisory lock on `(customer, key)` for creation; the order row `FOR UPDATE` for Pay/Refund), then look up the key, then act. The unique index is only a safety net; never catch its `P2002`.
-- Lock order, everywhere: order → products (sorted by id) → coupon → customer. The sweeper expires each order in its own transaction.
+- Lock order, everywhere: attempt → order → products (sorted by id) → coupon → customer. Settlement locks the attempt, then its order; Pay/Refund lock the order and only insert a new attempt. The sweeper expires each order in its own transaction.
 - Provider calls use the attempt id as the idempotency key, so retries reuse it.
 - Workers re-check state before acting (e.g. skip an attempt that is no longer `pending`).
 
@@ -151,7 +153,7 @@ orders/
 - Every request string that reaches the database starts from `pgStringSchema` (`src/validation/strings.ts`), so a NUL character (U+0000, `\0`; not JS `null`) gives `400`, not a `500` from Postgres.
 - Import rules:
   - `domain/` imports only types, `src/errors/domain-error.ts` and `src/errors/invariant-violation.error.ts`.
-  - `services/` may import `domain/`, `prisma/`, `src/errors/domain-error.ts`, and other features' services (through their modules' exports); never `http/`, `jobs/` or `src/errors/http/`.
+  - `services/` may import `domain/`, `prisma/`, `src/errors/domain-error.ts`, `src/errors/invariant-violation.error.ts`, and other features' services (through their modules' exports); never `http/`, `jobs/` or `src/errors/http/`.
   - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
   - `http/` and `jobs/` may import `src/validation/`; `validation/` imports only `zod`.
   - `ApiModule` never references `jobs/`; `WorkerModule` never references any `http/` folder, `src/errors/http/` included.
@@ -172,4 +174,4 @@ orders/
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
 - `PrismaClient` is created once per process (`PrismaService`): `new PrismaClient({ adapter: new PrismaPg({ connectionString, options: '-c timezone=UTC' }) })`, imported from `src/generated/prisma/client`. Keep the UTC session pin: in a session with another time zone the adapter shifts `timestamptz` values by the offset, so deadlines would be off by hours (`docs/DECISIONS.md`, "Schema conventions" #3).
 - Raw SQL uses the database's snake_case names (`orders.payment_status`, `products.in_stock`).
-- Prisma errors: unique violation `P2002` is caught only on the duplicate-webhook path; a CHECK violation `P2039` is never caught (it means a bug).
+- Prisma errors: neither a unique violation `P2002` nor a CHECK violation `P2039` is ever caught (both mean a bug). Duplicate webhooks stop at `createMany` + `skipDuplicates` (`ON CONFLICT DO NOTHING`), not at a caught `P2002`.

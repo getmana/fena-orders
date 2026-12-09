@@ -8,6 +8,7 @@ import { OrderExpiryService } from './services/order-expiry.service';
 import { OrderPricingService } from './services/order-pricing.service';
 import { OrderQueryService } from './services/order-query.service';
 import { PaymentRequestService } from './services/payment-request.service';
+import { PaymentSettlementService } from './services/payment-settlement.service';
 import { QuoteService } from './services/quote.service';
 
 @Module({
@@ -19,6 +20,7 @@ import { QuoteService } from './services/quote.service';
     OrderQueryService,
     OrderExpiryService,
     PaymentRequestService,
+    PaymentSettlementService,
   ],
   exports: [
     OrderPricingService,
@@ -27,6 +29,7 @@ import { QuoteService } from './services/quote.service';
     OrderQueryService,
     OrderExpiryService,
     PaymentRequestService,
+    PaymentSettlementService,
   ],
 })
 export class OrdersModule {}
