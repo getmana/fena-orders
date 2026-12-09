@@ -10,7 +10,7 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
   - `src/main.ts`: API (HTTP), `ApiModule`
   - `src/worker.ts`: worker (no HTTP), `WorkerModule`
 - `backend/prisma/`: `schema.prisma` (source of truth for the data model), `migrations/`, `seed.ts`, `seed-data.json`. `backend/prisma.config.ts` holds the Prisma config.
-- `frontend/`: Next.js (App Router), React, TypeScript.
+- `frontend/`: Next.js (App Router), React, TypeScript, Tailwind + shadcn/ui, TanStack Query (server state), Zustand (cart and display currency, persisted to localStorage).
 - `docs/`: architecture, decisions, production readiness, AI usage.
 - `docker-compose.yml`: Postgres and Redis only; the apps run on the host.
 
@@ -26,7 +26,7 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
   - `npm run build`, `npm run lint`
   - `npm run typecheck`: type-checks `src/`, `test/` and `prisma/`; nothing else checks test types (the build covers `src/` only, oxlint runs lint rules, not the compiler)
   - tests: see `.claude/rules/testing.md`
-- Frontend: TODO once scaffolded.
+- Frontend: TODO once scaffolded (Stage 7, step 1 fills this in).
 
 ## Local ports and environment
 
@@ -37,16 +37,16 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
 | Postgres (host port; 5432 inside the container) | 55432 |
 | Redis | 6379 |
 
-- `backend/.env` and `frontend/.env` come from their `.env.example` files. Never commit a real `.env`.
+- `backend/.env` and `frontend/.env` come from their `.env.example` files. Never commit a real `.env`; `.env.example` files are committed.
 - The frontend reads `API_URL` server-side only. Never put anything secret in a `NEXT_PUBLIC_` variable: it ships to the browser.
 
 ## Rules that apply everywhere
 
 - When a requirement is unclear, ask instead of inventing a business rule, then record the answer in `docs/DECISIONS.md`.
 - Money is integer minor units; money-related rates and percentages (VAT, coupon discounts) are integer basis points. Never floats in money calculations. Dev-only settings such as MOCK_*_FAILURE_RATE are probabilities from 0 to 1 and may be floats.
-- Processes are stateless: state lives in Postgres or Redis, never in memory or module-level variables. A timer (`@Cron`) may trigger a check against the database, but never holds a deadline or state (no `setTimeout` per order).
+- Server processes (API, worker, Next.js server) are stateless: state lives in Postgres or Redis, never in memory or module-level variables. A timer (`@Cron`) may trigger a check against the database, but never holds a deadline or state (no `setTimeout` per order). This doesn't apply to the browser: the client-side Zustand stores and the browser's `QueryClient` are module-level by design (`docs/DECISIONS.md`, "Checkout flow" #7).
 - Every side effect (payment request, refund request, email) goes through the outbox, written in the same DB transaction as the state change.
-- Next.js holds no business logic and never touches the database: all data goes through the Nest API via `/api/*`.
+- Next.js holds no business logic and never touches the database: all data goes through the Nest API, via the `/api/*` rewrite from the browser and via `API_URL` from Server Components.
 - The API validates every request itself, even when the frontend already prevents the case.
 - When a rule changes, update `docs/DECISIONS.md` and the matching `.claude/rules/` file in the same change.
 - Prefer simple and explicit over clever. Explain non-obvious decisions in a comment or in `docs/DECISIONS.md`.
@@ -57,7 +57,4 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
 - Never edit a migration that has already been applied: Prisma checks applied migrations by checksum.
 - `tsconfig.build.json` excludes `prisma/` and `prisma.config.ts`; the build must emit `dist/main.js`, not `dist/src/main.js`.
 - Run Claude Code from the repo root: the `paths` in `.claude/rules/` are relative to it.
-
-## Not decided yet
-
-- How the cart and the display currency are held and persisted on the client (React context, a small store, localStorage). Ask before choosing.
+- Server Components can't use the `/api/*` rewrite (it only applies to requests arriving at Next.js); they call `API_URL` directly through `src/lib/api/server.ts`. ISR pages are prerendered during `next build`, so the API must be reachable then.

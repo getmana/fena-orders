@@ -169,12 +169,24 @@ The brief leaves some requirements open on purpose. This file records what was d
 
 ## Checkout flow
 
-1. **The cart lives on the client only** and holds `[{ productId, quantity }]`. Prices, names and email are never stored in it. **TBD:** how the cart and the chosen display currency are held and persisted on the client (React context, a small store, localStorage).
+1. **The cart lives on the client only** and holds `[{ productId, quantity }]`. Prices, names and email are never stored in it. How it is held and persisted: see #7.
 2. **Catalog pages** are Server Components cached with ISR, and each product carries prices in all currencies. The currency switcher and price display are small client components. The server never reads the currency from a cookie or `searchParams`, because either would make the route dynamic and uncacheable.
 3. **Cart page:** editable quantities, prices in the display currency marked "excl. VAT", and a "Proceed to checkout" link. No backend call.
 4. **Checkout page:** the customer enters their email, and the page calls `POST /api/orders/quote { email, items, couponCode? }`. The quote saves nothing, reserves nothing and starts no timer. It returns the breakdown in the customer's currency, or errors (unknown email, ineligible coupon, out of stock, no price in that currency). It answers `200` (it creates nothing). Its stock check is advisory: order creation checks again with the conditional decrement. Errors are checked in this order, and only the first is returned: validation `400` → unknown customer `404` → unknown products `404` (all listed) → unavailable coupon `422` → no price / coupon matches no line `422` → out of stock `409` (all short products listed; products that allow backorders are never short). The response holds the breakdown, the currency, delivery country and VAT rate, and the applied coupon's terms; never the customer's name or id, or their other coupons. Applying or removing a coupon, or changing a quantity, re-quotes. The switcher is hidden from this point.
 5. **Place order:** `POST /api/orders` with an `Idempotency-Key`. In one transaction the backend re-prices from scratch (the quote is never trusted), reserves stock and the coupon, and saves the order and its snapshot. `createdAt` and `expiresAt` (+10 min) both come from the database's `now()`. There is no `expectedTotalMinor` check: the customer sees the final total on the order page before paying.
 6. **After creation, an order is immutable** except for `paymentStatus`.
+7. **Frontend state: three kinds, three tools.**
+   - **Catalog data:** Server Components + ISR (#2).
+   - **Server state in the browser** (quote, order, orders list): **TanStack Query**. The order page polls with `refetchInterval` given as a function of the latest order: about every second while the order is `processing` or `refunding`, or `unpaid` / `failed` past `expiresAt` (waiting for the sweeper, up to ~10 s), and `false` otherwise. Polling stops in background tabs (`refetchIntervalInBackground` defaults to `false`), and the order is refetched when the tab is focused again. Pay and Refund are mutations that refetch the order on success and on `409`. Why not `fetch` in `useEffect` with `setInterval`: TanStack Query already handles responses arriving out of order, cleanup on unmount, the stop condition and refetch on focus.
+   - **Client state** (cart, display currency): **two Zustand stores** (`stores/cart.ts`, `stores/currency.ts`), each persisted to **localStorage** with Zustand's `persist` middleware (keys `fena-cart`, `fena-currency`; `version: 1`; `partialize` keeps data only). Separate stores keep separate keys and versions, so changing the cart's shape never resets the currency. The currency defaults to `GBP`.
+
+   **Hydration:** the catalog HTML is rendered at build or revalidation time, with no access to localStorage. Restoring the stores while the client creates them would make the first client render differ from that HTML (a hydration mismatch). So both stores use `skipHydration: true`, and one `StoreHydrator` client component in the root layout calls `persist.rehydrate()` on both after mount and sets a `hydrated` flag. Until then, prices show a placeholder and the cart page a skeleton, so the customer never sees prices in the wrong currency or an "empty cart" that isn't.
+
+   **Module-level stores:** Zustand's Next.js guide recommends creating a store per request behind a context provider, because a store in module scope is shared by every request the server handles. These stores are never written on the server and never imported by Server Components, so the server only ever sees their initial state and nothing can leak between requests.
+
+   **Cart rules:** quantity 1–99 and at most 50 lines (the API caps, #4 in "Orders"); the cart page drops product ids the API no longer returns; the cart is cleared when `POST /api/orders` answers `201`.
+
+   **Why Zustand for the currency rather than React context:** context would work. The currency changes rarely, so re-rendering every consumer on change costs nothing. But it would need its own localStorage sync and its own hydration handling next to the cart's. One mechanism for both persisted values is simpler, and components subscribe through selectors, so a cart change doesn't re-render prices.
 
 ## Testing approach
 
@@ -198,6 +210,8 @@ The brief asks for tests of the scenarios that matter most, not for a coverage p
 
 - **No authentication.** Orders are looked up by email or id, so anyone who knows them can see the order. UUIDs are not an access control (RFC 9562 says not to use them as security capabilities). The quote endpoint also shows whether an email exists, plus its currency and country. Production: magic-link login or a signed per-order token.
 - **Catalog prices are shown excluding VAT.** UK consumer law (the Price Marking Order) expects VAT-inclusive prices, but VAT depends on the delivery country, which is only known after the email. Production: ask for the delivery country up front, or show VAT-inclusive prices for an assumed country.
+- **The display currency always starts as GBP.** Production: middleware sets a cookie from the request's geolocation, and the client store reads it as its default. Server Components still never read it, so the catalog stays cacheable.
+- **The cart and display currency don't sync between open tabs.** Each tab keeps its own copy until reload. Production: listen to the `storage` event and call `persist.rehydrate()`, or keep the cart on the server once customers can sign in.
 - **VAT is simplified:** no consignment thresholds or import VAT, no Northern Ireland rules, no B2B reverse charge, no reduced rates. Production: a `TaxRate(country, rateBps, validFrom)` table, because rates change.
 - **`expired` on a coupon means both "expired by the business" and "used".** If the business expired a coupon while an order held it, releasing the coupon would bring it back. Production: a nullable `reservedByOrderId` column.
 - **The order doesn't keep the email it was placed with.** If a customer's email changes, the confirmation for an order paid later goes to the new address.
@@ -211,4 +225,4 @@ The brief asks for tests of the scenarios that matter most, not for a coverage p
 
 ## Still to decide
 
-- Client-side state and persistence for the cart and display currency
+Nothing open.
