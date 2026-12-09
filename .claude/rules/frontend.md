@@ -28,6 +28,10 @@ shadcn's components handle component-level ARIA and keyboard behaviour; page str
 
 - **Catalog pages** (product list, product page) are Server Components cached with ISR. Each product carries prices in all currencies. The price display is a small client component. Never read the currency from a cookie or `searchParams` on the server: both make the route dynamic and uncacheable.
 - Catalog and cart prices are labelled "excl. VAT".
+- **Money on the frontend: estimate before checkout, API amounts after** (DECISIONS "Pricing and VAT" #5).
+  - Catalog and cart may show unit price × quantity and a cart subtotal, in the display currency, excl. VAT, computed only in `src/lib/cart-estimate.ts` on integer minor units (no floats, no rounding needed). The cart labels the subtotal "Estimated subtotal (excl. VAT)" and says discounts, VAT, stock and the final total in the customer's currency are confirmed at checkout. Lines with no price in the display currency are left out of the subtotal and listed.
+  - The frontend never computes VAT, a coupon discount or a total payable. From checkout on, every amount shown comes from the API (quote, order).
+  - Formatting minor units for display (`formatMoney`) is not calculation.
 - **Three kinds of state, three tools:**
   - catalog data → Server Components + ISR;
   - server state in the browser (quote, order, orders list) → TanStack Query (`useQuery` / `useMutation`). No hand-written `fetch` in `useEffect`, no `setInterval`;
@@ -39,7 +43,7 @@ shadcn's components handle component-level ARIA and keyboard behaviour; page str
   - nothing on the server writes to a store, and Server Components never import one.
 - **The cart** holds `[{ productId, quantity }]` only, keyed by product id. Never store prices, totals, names or the email in it. Quantity 1–99, at most 50 lines (the API caps). The cart page drops product ids the API no longer returns. The cart is cleared on `201` from `POST /api/orders`.
 - **The display currency** is `GBP | EUR`, default `GBP`. It only affects catalog and cart display. **The switcher lives in the header** (shadcn `ToggleGroup`, single selection, with an accessible group label) and is hidden on checkout and order pages, which show the customer's own currency.
-- **Checkout** asks for the email, then shows only what `POST /api/orders/quote` returns, in the customer's currency. Applying a coupon or changing a quantity re-quotes. The frontend never calculates prices.
+- **Checkout** asks for the email, then shows only what `POST /api/orders/quote` returns, in the customer's currency. Applying a coupon or changing a quantity re-quotes. Every amount on this page comes from the quote; no cart estimate is shown here.
 - **Place order, Pay and Refund** send an `Idempotency-Key` created once per user action (`crypto.randomUUID()`, kept in a ref) and reused only for retries of that same action.
 - **Cart, checkout and order pages** are client components and never cached.
 - **Order page polling:** `useQuery` with `refetchInterval` as a function of the latest order. Poll (~1 s) while `paymentStatus` is `processing` or `refunding`, or `unpaid` / `failed` with `expiresAt` passed (waiting for the sweeper); otherwise return `false`. Keep the default `refetchIntervalInBackground: false`. Pay / Refund mutations refetch the order on success and on `409`.

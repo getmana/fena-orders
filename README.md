@@ -28,6 +28,10 @@ Coupons are single-use: a coupon is reserved when an order is placed, released i
 | Linen tea towels (set of 3) | none | £18.00 / €21.00 | 40 | A product without a category: only an "all products" coupon applies |
 | Velvet armchair | furniture | £549.00 / €649.00 | 0, no backorder | Sold out: the order is rejected |
 
+## Frontend
+
+The catalog (`/`) is prerendered during `next build` and refreshed every 60 s (ISR), so **the API must be running before `npm run build` and `npm start`** in `frontend/`. Without it, the build fails. `npm run dev` doesn't need the API at startup.
+
 ## Confirmation emails
 
 The mock mailer doesn't send anything: when an order is paid, the worker logs the whole email (`[MockMailer] Email sent`, with recipient, subject and body) in the terminal running `npm run start:worker`.
