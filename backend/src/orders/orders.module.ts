@@ -3,6 +3,7 @@ import { CustomersModule } from '../customers/customers.module';
 import { OutboxModule } from '../outbox/outbox.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ProductsModule } from '../products/products.module';
+import { ConfirmationEmailService } from './services/confirmation-email.service';
 import { OrderCreationService } from './services/order-creation.service';
 import { OrderExpiryService } from './services/order-expiry.service';
 import { OrderPricingService } from './services/order-pricing.service';
@@ -23,6 +24,7 @@ import { QuoteService } from './services/quote.service';
     PaymentRequestService,
     PaymentSettlementService,
     PaymentAttemptService,
+    ConfirmationEmailService,
   ],
   exports: [
     OrderPricingService,
@@ -33,6 +35,7 @@ import { QuoteService } from './services/quote.service';
     PaymentRequestService,
     PaymentSettlementService,
     PaymentAttemptService,
+    ConfirmationEmailService,
   ],
 })
 export class OrdersModule {}

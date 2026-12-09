@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppConfigModule } from '../config';
+import { MailerModule } from '../mailer/mailer.module';
+import { ConfirmationEmailProcessor } from '../orders/jobs/confirmation-email.processor';
 import { OrderExpiryJob } from '../orders/jobs/order-expiry.job';
 import { PaymentRequestProcessor } from '../orders/jobs/payment-request.processor';
 import { OrdersModule } from '../orders/orders.module';
@@ -24,12 +26,14 @@ import { QueuesModule } from '../queues/queues.module';
     PrismaModule,
     OrdersModule,
     PaymentProviderModule,
+    MailerModule,
   ],
   providers: [
     OutboxRelay,
     OutboxRelayJob,
     OrderExpiryJob,
     PaymentRequestProcessor,
+    ConfirmationEmailProcessor,
     MockWebhookProcessor,
   ],
 })

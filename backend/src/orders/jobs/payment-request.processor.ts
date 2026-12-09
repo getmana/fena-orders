@@ -4,6 +4,7 @@ import { type Job, UnrecoverableError } from 'bullmq';
 import type { OutboxMessage } from '../../outbox/services/outbox.service';
 import { PaymentProvider } from '../../payment-provider/payment-provider';
 import { ProviderRejectedError } from '../../payment-provider/payment-provider.errors';
+import { callCount, errorMessage, isLastCall } from '../../queues/job-calls';
 import { PAYMENT_REQUESTS_QUEUE } from '../../queues/queue-names';
 import { PaymentAttemptService } from '../services/payment-attempt.service';
 import { PaymentSettlementService } from '../services/payment-settlement.service';
@@ -63,8 +64,7 @@ export class PaymentRequestProcessor extends WorkerHost {
         await this.settlement.fail(attemptId, 'provider_rejected');
         throw new UnrecoverableError(`Provider rejected attempt ${attemptId}`);
       }
-      // The same rule BullMQ uses to decide no retry is left.
-      if (call >= maxCalls) {
+      if (isLastCall(job)) {
         await this.settlement.fail(attemptId, 'provider_unavailable');
       }
       throw error;
@@ -75,16 +75,3 @@ export class PaymentRequestProcessor extends WorkerHost {
     await this.attempts.saveProviderReference(attemptId, providerReference);
   }
 }
-
-// BullMQ's own default when a job has no `attempts` option.
-const BULLMQ_DEFAULT_ATTEMPTS = 1;
-
-// attemptsMade counts earlier failed calls only (BullMQ increments it after
-// moving the job), so the call running now is attemptsMade + 1.
-const callCount = (job: Job): { call: number; maxCalls: number } => ({
-  call: job.attemptsMade + 1,
-  maxCalls: job.opts.attempts ?? BULLMQ_DEFAULT_ATTEMPTS,
-});
-
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);

@@ -113,6 +113,7 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
   - customer retry after a decline = new Pay request = new `PaymentAttempt` row; declines are never retried automatically;
   - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `processing → failed` (then `failed → expired` in the same transaction if past the deadline).
   - `orders/jobs/payment-request.processor.ts` (concurrency 10): skip an attempt that is no longer `pending`; only `provider.request()` sits in the `try`; log every failed call as `call n/max`; `ProviderRejectedError` → `fail(provider_rejected)` + `UnrecoverableError`; any other error → on the last call (`job.attemptsMade + 1 >= job.opts.attempts`) `fail(provider_unavailable)`, always rethrow. Save `providerReference` after the `try`. Never give up in `@OnWorkerEvent('failed')`: it fires once, after the job is in the failed set, so a crash there leaves the order `processing` for good.
+- `orders/jobs/confirmation-email.processor.ts` (concurrency 10): `ConfirmationEmailService.build(orderId)` (`orders/services/`, plus `confirmation-email.view.ts`) reads the order and the customer's current name and email and builds plain text. Amounts are formatted with `Intl.NumberFormat` (order currency, locale from `deliveryCountry`); display only, never a calculation. It returns `null` when the order is missing, and the processor then throws `UnrecoverableError` (a bug). `idempotencyKey = order-confirmation/<orderId>`. Only `mailer.send()` sits in the `try`. Log every failed call as `call n/max`. `MailerRejectedError` → `UnrecoverableError`. On the last call or a rejection, log an error that the job goes to the failed set (DLQ). Always rethrow. Nothing else happens on failure (email never changes the order), and there is no `@OnWorkerEvent('failed')`. The email is sent even if the order was refunded since.
 - Exhausted email jobs stay in BullMQ's failed set (the DLQ).
 
 ## Module structure
@@ -136,7 +137,7 @@ src/
 ├── customers/                  customer lookup by email, order counters, coupons
 ├── outbox/                     outbox writes (services/) and the relay (jobs/)
 ├── payment-provider/           PaymentProvider abstract class (DI token) + errors, MockPaymentProvider, jobs/ (mock webhook sender); imported only by WorkerModule
-└── mailer/                     Mailer interface + mock mailer
+└── mailer/                     Mailer abstract class (DI token) + errors, MockMailer; imported only by WorkerModule
 ```
 
 Inside a feature, e.g. `orders/`:
@@ -158,6 +159,8 @@ orders/
   - `services/` may import `domain/`, `prisma/`, `src/errors/domain-error.ts`, `src/errors/invariant-violation.error.ts`, and other features' services (through their modules' exports); never `http/`, `jobs/` or `src/errors/http/`.
   - `http/` and `jobs/` import `services/` (and `dto/`); never each other.
   - `orders/jobs/` may import `payment-provider/` (the abstract `PaymentProvider` and its errors), never `MockPaymentProvider`. `payment-provider/` never imports `orders/`.
+  - `orders/jobs/` may import `mailer/` (the abstract `Mailer` and its errors), never `MockMailer`. `mailer/` never imports `orders/`.
+  - `jobs/` may import `src/queues/` (queue names, `job-calls.ts`: `callCount`, `isLastCall`, `errorMessage`).
   - `http/` and `jobs/` may import `src/validation/`; `validation/` imports only `zod`.
   - `ApiModule` never references `jobs/`; `WorkerModule` never references any `http/` folder, `src/errors/http/` included.
 - API conventions (reasons in `docs/DECISIONS.md`, "API conventions"):
