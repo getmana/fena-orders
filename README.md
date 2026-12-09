@@ -27,3 +27,17 @@ Coupons are single-use: a coupon is reserved when an order is placed, released i
 | Smart desk lamp | electronics | £45.00 / not sold | 25 | A product without a EUR price: customers paying in EUR can't order it |
 | Linen tea towels (set of 3) | none | £18.00 / €21.00 | 40 | A product without a category: only an "all products" coupon applies |
 | Velvet armchair | furniture | £549.00 / €649.00 | 0, no backorder | Sold out: the order is rejected |
+
+## Confirmation emails
+
+The mock mailer doesn't send anything: when an order is paid, the worker logs the whole email (`[MockMailer] Email sent`, with recipient, subject and body) in the terminal running `npm run start:worker`.
+
+To see a failure and the DLQ:
+
+1. In `backend/.env`, set `MOCK_MAILER_FAILURE_RATE=1` and restart the worker (it reads the environment at start).
+2. Pay an order. The worker logs `Email call n/5 failed …` warnings with growing backoff, and after about 30 s an error saying the job goes to the failed set (the DLQ). The order stays `paid`.
+
+To recover:
+
+1. Set `MOCK_MAILER_FAILURE_RATE=0` and restart the worker.
+2. In `backend/`, run `npm run email:retry-failed`. It moves every failed email job back to waiting with its retry counter reset and prints how many; the worker then sends the email.

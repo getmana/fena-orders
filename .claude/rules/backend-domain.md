@@ -114,7 +114,7 @@ The reasons behind each rule are in `docs/DECISIONS.md`.
   - technical retry (timeout, network, 5xx, 429) = BullMQ retries the **same job** for the **same attempt** (`attempts` + exponential `backoff`; counter `job.attemptsMade` in Redis). Permanent errors (4xx) throw `UnrecoverableError` (attempt `failed`, `provider_rejected`). When retries run out: attempt `failed` (`provider_unavailable`), order `processing → failed` (then `failed → expired` in the same transaction if past the deadline).
   - `orders/jobs/payment-request.processor.ts` (concurrency 10): skip an attempt that is no longer `pending`; only `provider.request()` sits in the `try`; log every failed call as `call n/max`; `ProviderRejectedError` → `fail(provider_rejected)` + `UnrecoverableError`; any other error → on the last call (`job.attemptsMade + 1 >= job.opts.attempts`) `fail(provider_unavailable)`, always rethrow. Save `providerReference` after the `try`. Never give up in `@OnWorkerEvent('failed')`: it fires once, after the job is in the failed set, so a crash there leaves the order `processing` for good.
 - `orders/jobs/confirmation-email.processor.ts` (concurrency 10): `ConfirmationEmailService.build(orderId)` (`orders/services/`, plus `confirmation-email.view.ts`) reads the order and the customer's current name and email and builds plain text. Amounts are formatted with `Intl.NumberFormat` (order currency, locale from `deliveryCountry`); display only, never a calculation. It returns `null` when the order is missing, and the processor then throws `UnrecoverableError` (a bug). `idempotencyKey = order-confirmation/<orderId>`. Only `mailer.send()` sits in the `try`. Log every failed call as `call n/max`. `MailerRejectedError` → `UnrecoverableError`. On the last call or a rejection, log an error that the job goes to the failed set (DLQ). Always rethrow. Nothing else happens on failure (email never changes the order), and there is no `@OnWorkerEvent('failed')`. The email is sent even if the order was refunded since.
-- Exhausted email jobs stay in BullMQ's failed set (the DLQ).
+- Exhausted email jobs stay in BullMQ's failed set (the DLQ). `src/scripts/retry-failed-emails.ts` (`npm run email:retry-failed`) replays it with `job.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true })`; without the reset a replayed job gets a single call.
 
 ## Module structure
 
@@ -137,7 +137,8 @@ src/
 ├── customers/                  customer lookup by email, order counters, coupons
 ├── outbox/                     outbox writes (services/) and the relay (jobs/)
 ├── payment-provider/           PaymentProvider abstract class (DI token) + errors, MockPaymentProvider, jobs/ (mock webhook sender); imported only by WorkerModule
-└── mailer/                     Mailer abstract class (DI token) + errors, MockMailer; imported only by WorkerModule
+├── mailer/                     Mailer abstract class (DI token) + errors, MockMailer; imported only by WorkerModule
+└── scripts/                    one-off operator scripts run with tsx (npm scripts), excluded from the build; plain BullMQ/Prisma, no Nest context
 ```
 
 Inside a feature, e.g. `orders/`:
