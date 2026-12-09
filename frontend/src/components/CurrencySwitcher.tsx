@@ -1,15 +1,15 @@
-"use client";
+'use client';
 
-import { usePathname } from "next/navigation";
+import { usePathname } from 'next/navigation';
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { isUnderPath } from "@/lib/paths";
-import { CURRENCIES, isCurrency, useCurrencyStore } from "@/stores/currency";
-import { useHydrated } from "@/stores/hydration";
+import { Skeleton } from '@/components/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { isUnderPath } from '@/lib/paths';
+import { CURRENCIES, isCurrency, useCurrencyStore } from '@/stores/currency';
+import { useHydrated } from '@/stores/hydration';
 
 /** Checkout and order pages show the customer's own currency, so the display switcher is hidden there. */
-const HIDE_CURRENCY_SWITCHER_ON = ["/checkout", "/orders"];
+const HIDE_CURRENCY_SWITCHER_ON = ['/checkout', '/orders'];
 
 export const CurrencySwitcher = () => {
   const pathname = usePathname();
@@ -17,7 +17,8 @@ export const CurrencySwitcher = () => {
   const currency = useCurrencyStore((s) => s.currency);
   const setCurrency = useCurrencyStore((s) => s.setCurrency);
 
-  if (HIDE_CURRENCY_SWITCHER_ON.some((prefix) => isUnderPath(pathname, prefix))) return null;
+  if (HIDE_CURRENCY_SWITCHER_ON.some((prefix) => isUnderPath(pathname, prefix)))
+    return null;
   // Same footprint as the group below, so nothing shifts when it appears.
   if (!hydrated) return <Skeleton aria-hidden className="h-8 w-27" />;
 

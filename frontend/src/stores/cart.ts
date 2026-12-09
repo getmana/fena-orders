@@ -1,7 +1,7 @@
-import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { clampQuantity, MAX_CART_LINES } from "@/lib/limits";
+import { clampQuantity, MAX_CART_LINES } from '@/lib/limits';
 
 /** One line per product. Never holds prices, names or the email (DECISIONS, "Checkout flow" #1). */
 export type CartItem = { productId: string; quantity: number };
@@ -36,25 +36,33 @@ export const useCartStore = create<CartState>()(
           return true;
         }
         if (items.length >= MAX_CART_LINES) return false;
-        set({ items: [...items, { productId, quantity: clampQuantity(quantity) }] });
+        set({
+          items: [...items, { productId, quantity: clampQuantity(quantity) }],
+        });
         return true;
       },
       setQuantity: (productId, quantity) =>
         set(({ items }) => ({
           items: items.map((item) =>
-            item.productId === productId ? { ...item, quantity: clampQuantity(quantity) } : item,
+            item.productId === productId
+              ? { ...item, quantity: clampQuantity(quantity) }
+              : item,
           ),
         })),
       remove: (productId) =>
-        set(({ items }) => ({ items: items.filter((item) => item.productId !== productId) })),
+        set(({ items }) => ({
+          items: items.filter((item) => item.productId !== productId),
+        })),
       clear: () => set({ items: [] }),
       retainOnly: (productIds) => {
         const keep = new Set(productIds);
-        set(({ items }) => ({ items: items.filter((item) => keep.has(item.productId)) }));
+        set(({ items }) => ({
+          items: items.filter((item) => keep.has(item.productId)),
+        }));
       },
     }),
     {
-      name: "fena-cart",
+      name: 'fena-cart',
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ items }) => ({ items }),

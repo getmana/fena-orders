@@ -1,0 +1,9 @@
+# Written by the shadcn CLI (`init` / `add`): kept byte-identical to its output,
+# so re-adding or updating a component gives a clean diff.
+src/components/ui/
+src/lib/utils.ts
+src/app/globals.css
+
+# Generated or third-party
+package-lock.json
+next-env.d.ts

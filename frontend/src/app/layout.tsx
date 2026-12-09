@@ -1,35 +1,35 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata } from 'next';
+import { Geist, Geist_Mono } from 'next/font/google';
 
-import { SiteHeader } from "@/components/SiteHeader";
-import { StoreHydrator } from "@/components/StoreHydrator";
+import { SiteHeader } from '@/components/SiteHeader';
+import { StoreHydrator } from '@/components/StoreHydrator';
 
-import { Providers } from "./providers";
-import "./globals.css";
+import { Providers } from './providers';
+import './globals.css';
 
 const geistSans = Geist({
   // shadcn's theme reads --font-sans (globals.css).
-  variable: "--font-sans",
-  subsets: ["latin"],
+  variable: '--font-sans',
+  subsets: ['latin'],
 });
 
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
 });
 
 export const metadata: Metadata = {
-  title: "Fena Orders",
-  description: "Browse products, place an order and pay.",
+  title: 'Fena Orders',
+  description: 'Browse products, place an order and pay.',
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="flex min-h-full flex-col">
         <Providers>
           <StoreHydrator />
           <a
@@ -39,7 +39,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             Skip to main content
           </a>
           <SiteHeader />
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-5xl flex-1 px-4 py-6"
+          >
             {children}
           </main>
         </Providers>

@@ -5,15 +5,19 @@ export type ApiRequestInit = RequestInit & {
 };
 
 /** Path prefix of every application route on the backend (DECISIONS, "API conventions" #2). */
-export const API_PREFIX = "/api";
+export const API_PREFIX = '/api';
 
 /** Adds JSON and idempotency headers; Content-Type only when there is a body. */
-export const buildRequestInit = ({ idempotencyKey, headers, ...init }: ApiRequestInit): RequestInit => {
+export const buildRequestInit = ({
+  idempotencyKey,
+  headers,
+  ...init
+}: ApiRequestInit): RequestInit => {
   const merged = new Headers(headers);
-  merged.set("Accept", "application/json");
-  if (init.body !== undefined && !merged.has("Content-Type")) {
-    merged.set("Content-Type", "application/json");
+  merged.set('Accept', 'application/json');
+  if (init.body !== undefined && !merged.has('Content-Type')) {
+    merged.set('Content-Type', 'application/json');
   }
-  if (idempotencyKey) merged.set("Idempotency-Key", idempotencyKey);
+  if (idempotencyKey) merged.set('Idempotency-Key', idempotencyKey);
   return { ...init, headers: merged };
 };

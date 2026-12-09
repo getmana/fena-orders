@@ -12,7 +12,7 @@ export class ApiError extends Error {
 
   constructor(status: number, body: ApiErrorBody) {
     super(body.message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.status = status;
     this.code = body.code;
     this.details = body.details;
@@ -20,10 +20,10 @@ export class ApiError extends Error {
 }
 
 const isApiErrorBody = (value: unknown): value is ApiErrorBody =>
-  typeof value === "object" &&
+  typeof value === 'object' &&
   value !== null &&
-  typeof (value as Record<string, unknown>).code === "string" &&
-  typeof (value as Record<string, unknown>).message === "string";
+  typeof (value as Record<string, unknown>).code === 'string' &&
+  typeof (value as Record<string, unknown>).message === 'string';
 
 /** Builds an ApiError; a body that isn't the backend's JSON shape gets `HTTP_<status>`. */
 const toApiError = async (res: Response): Promise<ApiError> => {

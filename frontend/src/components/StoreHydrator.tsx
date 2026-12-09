@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useEffect } from "react";
+import { useEffect } from 'react';
 
-import { useCartStore } from "@/stores/cart";
-import { useCurrencyStore } from "@/stores/currency";
-import { useHydrationStore } from "@/stores/hydration";
+import { useCartStore } from '@/stores/cart';
+import { useCurrencyStore } from '@/stores/currency';
+import { useHydrationStore } from '@/stores/hydration';
 
 /**
  * Restores the persisted stores after mount, so the first client render matches

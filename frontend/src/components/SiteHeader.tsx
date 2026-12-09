@@ -1,7 +1,7 @@
-import Link from "next/link";
+import Link from 'next/link';
 
-import { CartLink } from "@/components/CartLink";
-import { CurrencySwitcher } from "@/components/CurrencySwitcher";
+import { CartLink } from '@/components/CartLink';
+import { CurrencySwitcher } from '@/components/CurrencySwitcher';
 
 export const SiteHeader = () => (
   <header className="border-b">
