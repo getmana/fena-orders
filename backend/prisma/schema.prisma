@@ -221,7 +221,7 @@ model PaymentAttempt {
   currency          Currency
   /// The client's Idempotency-Key for this Pay / Refund request.
   idempotencyKey    String            @map("idempotency_key")
-  simulatedOutcome  SimulatedOutcome? @map("simulated_outcome")
+  simulatedOutcome  SimulatedOutcome  @map("simulated_outcome")
   providerReference String?           @unique @map("provider_reference")
   failureReason     String?           @map("failure_reason") // 'declined' | 'provider_rejected' | 'provider_unavailable'
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
