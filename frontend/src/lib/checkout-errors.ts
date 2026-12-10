@@ -1,4 +1,5 @@
 import { ApiError, isRecord } from '@/lib/api/errors';
+import { CUSTOMER_NOT_FOUND, EMAIL_INVALID } from '@/lib/messages';
 
 // Error codes and their `details` shapes: DECISIONS "API conventions" #3 and the
 // backend's DomainError throw sites. Branch on `code`, never on `message`.
@@ -22,8 +23,6 @@ const currencyOf = (details: unknown): string | undefined =>
     ? details.currency
     : undefined;
 
-const EMAIL_INVALID = 'Enter a valid email address.';
-const CUSTOMER_NOT_FOUND = "We couldn't find an account with this email.";
 const COUPON_NOT_AVAILABLE = "This code can't be used.";
 const COUPON_NOT_APPLICABLE =
   "This code doesn't apply to any item in your cart.";

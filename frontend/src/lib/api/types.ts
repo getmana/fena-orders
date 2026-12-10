@@ -108,3 +108,16 @@ export type SimulatedOutcome = 'success' | 'failure';
 
 /** Body of `POST /orders/:id/pay` and `/refund` (`paymentRequestSchema` in backend/src/orders/http/dto/payment-request.dto.ts). */
 export type PaymentRequest = { simulatedOutcome: SimulatedOutcome };
+
+/** `OrderSummaryView` in backend/src/orders/services/order-summary.view.ts. Dates arrive as ISO strings. */
+export type OrderSummaryView = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  paymentStatus: PaymentStatus;
+  orderStatus: OrderStatus;
+  currency: ApiCurrency;
+  totalMinor: number;
+  /** Units: the sum of the lines' quantities. */
+  itemCount: number;
+};

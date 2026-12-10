@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 
 import { CouponForm } from '@/components/checkout/CouponForm';
-import { EmailForm } from '@/components/checkout/EmailForm';
+import { EmailForm } from '@/components/EmailForm';
 import { PlaceOrderButton } from '@/components/checkout/PlaceOrderButton';
 import { QuoteError } from '@/components/checkout/QuoteError';
 import { PriceBreakdown } from '@/components/PriceBreakdown';
@@ -81,6 +81,7 @@ export const CheckoutForm = ({ checkout, placeOrder }: CheckoutFormProps) => {
         onSubmit={checkout.submitEmail}
         error={problem.emailError}
         inputRef={emailRef}
+        submitLabel="Continue"
       />
 
       {email !== undefined && (

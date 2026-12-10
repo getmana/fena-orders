@@ -13,3 +13,6 @@ export const clampQuantity = (quantity: number): number => {
 // Request caps of the order and quote endpoints (backend order request schema).
 export const MAX_EMAIL_LENGTH = 254;
 export const MAX_COUPON_CODE_LENGTH = 50;
+
+// Orders list cap: MAX_LISTED_ORDERS in backend order-query.service.ts.
+export const MAX_LISTED_ORDERS = 50;

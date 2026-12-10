@@ -4,15 +4,28 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MAX_EMAIL_LENGTH } from '@/lib/limits';
+import { useHydrated } from '@/stores/hydration';
 
 type EmailFormProps = {
   onSubmit: (email: string) => void;
   error?: string;
   inputRef: Ref<HTMLInputElement>;
+  submitLabel: string;
 };
 
-/** Browser validation first (`type="email"`, `required`); the API's answer is shown in `error`. */
-export const EmailForm = ({ onSubmit, error, inputRef }: EmailFormProps) => {
+/**
+ * Browser validation first (`type="email"`, `required`); the API's answer is shown in `error`.
+ * Submit is disabled until hydrated: a native submit before React runs would be a
+ * GET that puts the email in the URL. A disabled default button also blocks
+ * implicit submission with Enter (HTML spec, "implicit submission").
+ */
+export const EmailForm = ({
+  onSubmit,
+  error,
+  inputRef,
+  submitLabel,
+}: EmailFormProps) => {
+  const hydrated = useHydrated();
   const inputId = useId();
   const errorId = useId();
 
@@ -43,8 +56,8 @@ export const EmailForm = ({ onSubmit, error, inputRef }: EmailFormProps) => {
         <FieldError id={errorId}>{error}</FieldError>
       </Field>
       {/* Lines the button up with the input, under the label. */}
-      <Button type="submit" className="sm:mt-6">
-        Continue
+      <Button type="submit" disabled={!hydrated} className="sm:mt-6">
+        {submitLabel}
       </Button>
     </form>
   );

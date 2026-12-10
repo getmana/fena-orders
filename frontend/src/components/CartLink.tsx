@@ -5,11 +5,9 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { itemsLabel } from '@/lib/messages';
 import { useCartStore } from '@/stores/cart';
 import { useHydrated } from '@/stores/hydration';
-
-const itemsLabel = (count: number) =>
-  `${count} ${count === 1 ? 'item' : 'items'}`;
 
 // A link styled with buttonVariants, as the shadcn Base UI docs prescribe: a
 // Base UI Button rendered as a link would get role="button" and lose link semantics.
