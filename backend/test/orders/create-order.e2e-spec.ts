@@ -36,7 +36,6 @@ describe('POST /api/orders', () => {
     (await prisma.product.findUniqueOrThrow({ where: { id: productId } }))
       .inStock;
 
-  // Statuses sorted, so race assertions don't depend on who won.
   const statusesOf = (responses: { status: number }[]): number[] =>
     responses.map((response) => response.status).sort((a, b) => a - b);
 

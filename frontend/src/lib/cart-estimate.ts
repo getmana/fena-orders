@@ -11,14 +11,9 @@ export type EstimatedLine = {
 export type CartEstimate = {
   lines: EstimatedLine[];
   subtotalMinor: number;
-  /** Cart lines whose product has no price in the currency; left out of the subtotal. */
   unpricedProductIds: string[];
 };
 
-/**
- * Pre-checkout estimate in the display currency, excl. VAT, with no discounts.
- * Items whose product isn't in `products` are skipped (the cart page prunes them).
- */
 export const estimateCart = (
   items: readonly CartItem[],
   products: readonly ProductView[],
@@ -38,7 +33,6 @@ export const estimateCart = (
       unpricedProductIds.push(productId);
       continue;
     }
-    // Integer minor units only, no division or rounding (DECISIONS, "Pricing and VAT" #5).
     lines.push({
       productId,
       unitMinor: price.amountMinor,

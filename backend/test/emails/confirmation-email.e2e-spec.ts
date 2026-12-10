@@ -14,8 +14,6 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { EMAIL_QUEUE } from '../../src/queues/queue-names';
 import { QueuesModule } from '../../src/queues/queues.module';
 
-// The queue's real options (5 attempts, exponential backoff from 2 s) take
-// about 30 s to exhaust; the test overrides them on the job to stay fast.
 const EMAIL_TEST_ATTEMPTS = 3;
 const EMAIL_TEST_BACKOFF_MS = 10;
 
@@ -29,9 +27,6 @@ describe('Confirmation email', () => {
   );
 
   beforeAll(async () => {
-    // QueuesModule + the processor: a real BullMQ worker runs, because ending
-    // in the failed set is BullMQ's own behaviour. No WorkerModule, so no
-    // timers (relay, sweeper) run.
     moduleRef = await Test.createTestingModule({
       imports: [AppConfigModule, QueuesModule, OrdersModule],
       providers: [

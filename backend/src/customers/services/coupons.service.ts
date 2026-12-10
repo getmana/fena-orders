@@ -16,8 +16,6 @@ export type UsableCoupon = Prisma.CouponGetPayload<{
 @Injectable()
 export class CouponsService {
   // `code` must already be trimmed and uppercased; it is matched exactly.
-  // Unknown, another customer's, expired and used coupons all give the same
-  // error, so the API can't be used to probe codes (docs/DECISIONS.md, "Coupons").
   async findUsable(
     db: Prisma.TransactionClient,
     customerId: string,
@@ -33,8 +31,6 @@ export class CouponsService {
     return coupon;
   }
 
-  // Single use: marks the coupon used with a conditional update. 0 rows means
-  // another order took it since pricing read it (docs/DECISIONS.md, "Coupons").
   async reserve(
     tx: Prisma.TransactionClient,
     customerId: string,

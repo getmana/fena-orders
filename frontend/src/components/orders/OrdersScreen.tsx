@@ -12,10 +12,7 @@ import {
 import { useOrders } from '@/hooks/use-orders';
 import { describeOrderListError } from '@/lib/order-list';
 
-/**
- * "Your orders". The email lives in component state, never in the page URL, so
- * it stays out of browser history (DECISIONS, "Known limitations").
- */
+/** The email lives in component state, never in the page URL, so it stays out of browser history. */
 export const OrdersScreen = () => {
   const [email, setEmail] = useState('');
   const query = useOrders(email);
@@ -25,7 +22,6 @@ export const OrdersScreen = () => {
   const emailError =
     problem && 'emailError' in problem ? problem.emailError : undefined;
 
-  // Each new failure about the email puts focus back on the field.
   const { errorUpdatedAt } = query;
   useEffect(() => {
     if (errorUpdatedAt !== 0 && emailError) emailRef.current?.focus();

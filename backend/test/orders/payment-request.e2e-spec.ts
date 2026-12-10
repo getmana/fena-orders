@@ -33,8 +33,6 @@ describe('Payment request processor', () => {
   let processor: PaymentRequestProcessor;
 
   beforeAll(async () => {
-    // No QueuesModule or BullModule: no BullMQ worker starts, and the test
-    // calls process() itself.
     moduleRef = await Test.createTestingModule({
       imports: [AppConfigModule, PrismaModule, OrdersModule],
       providers: [

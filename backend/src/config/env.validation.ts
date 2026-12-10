@@ -78,7 +78,6 @@ const requireNumberInRange = (
   return parsed;
 };
 
-/** Validates the variables listed in .env.example. Throws one error that lists every problem. */
 export const validateEnv = (raw: Raw): Env => {
   const errors: string[] = [];
   const env: Env = {

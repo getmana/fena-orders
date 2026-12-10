@@ -1,6 +1,6 @@
 # Design notes
 
-The full record behind [DECISIONS.md](./DECISIONS.md), which is the short version for reviewers. Every rule, the reason for it and the alternatives considered. Code comments and `.claude/rules/` refer to sections here by name and number. Format: **decision**, then the reason and the alternative considered where it matters.
+The full record behind [DECISIONS.md](./DECISIONS.md), which is the short version for reviewers. Every rule, the reason for it and the alternatives considered. `.claude/rules/` refers to sections here by name and number; code comments are kept for local "why" notes only and don't repeat this file. Format: **decision**, then the reason and the alternative considered where it matters.
 
 ## Data model
 

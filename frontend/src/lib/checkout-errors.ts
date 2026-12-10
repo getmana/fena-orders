@@ -1,16 +1,12 @@
 import { ApiError, isRecord } from '@/lib/api/errors';
 import { CUSTOMER_NOT_FOUND, EMAIL_INVALID } from '@/lib/messages';
 
-// Error codes and their `details` shapes: DECISIONS "API conventions" #3 and the
-// backend's DomainError throw sites. Branch on `code`, never on `message`.
-
 type ValidationIssue = { path: string; message: string };
 
 const isValidationIssues = (value: unknown): value is ValidationIssue[] =>
   Array.isArray(value) &&
   value.every((issue) => isRecord(issue) && typeof issue.path === 'string');
 
-/** `details.productIds` of PRODUCT_NOT_FOUND, PRICE_NOT_AVAILABLE and OUT_OF_STOCK; `[]` if absent. */
 const productIdsOf = (details: unknown): string[] =>
   isRecord(details) &&
   Array.isArray(details.productIds) &&
@@ -29,21 +25,16 @@ const COUPON_NOT_APPLICABLE =
 const COUPON_INVALID = 'Check the coupon code.';
 const CART_INVALID = 'Your cart has an invalid item. Edit your cart.';
 
-/** A quote error, split by what it is about, so each part is shown next to it. */
 export type QuoteProblem = {
   emailError?: string;
   couponError?: string;
-  /** Validation issues not tied to a field on this page. */
   summary?: string[];
-  /** Products that can't be bought as the cart stands; the page names them. */
   cartProblem?: {
     reason: 'price' | 'stock';
     productIds: string[];
     currency?: string;
   };
-  /** Products the API no longer knows; they are removed from the cart. */
   removedProductIds?: string[];
-  /** Anything else: a generic message with a retry. */
   generic?: true;
 };
 
@@ -92,10 +83,8 @@ export const describeQuoteError = (error: unknown): QuoteProblem => {
   }
 };
 
-/** What the place-order button says after a failed `POST /orders`. */
 export type PlaceOrderProblem = {
   message: string;
-  /** The order was refused because something changed since the quote: re-quote to show what. */
   requote: boolean;
 };
 

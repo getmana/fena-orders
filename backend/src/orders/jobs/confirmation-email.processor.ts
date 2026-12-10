@@ -15,17 +15,9 @@ type ConfirmationEmailJobData = Extract<
   { type: 'confirmation_email' }
 >['payload'];
 
-// Stable across BullMQ retries and duplicate jobs for the same order, so a
-// provider that deduplicates by key (Resend-style, for 24 h) sends it once,
-// including when a worker crashes after send() and the stalled job runs again.
 const idempotencyKeyFor = (orderId: string): string =>
   `order-confirmation/${orderId}`;
 
-// Sends the confirmation for a paid order (docs/DECISIONS.md, "Payments,
-// outbox and idempotency" #14). Email never changes the order: a failure only
-// retries, then leaves the job in the failed set (the DLQ) for alerting and
-// manual replay. So there is nothing to record on failure and no
-// @OnWorkerEvent('failed') handler.
 @Processor(EMAIL_QUEUE, { concurrency: CONFIRMATION_EMAIL_CONCURRENCY })
 export class ConfirmationEmailProcessor extends WorkerHost {
   private readonly logger = new Logger(ConfirmationEmailProcessor.name);
@@ -41,7 +33,6 @@ export class ConfirmationEmailProcessor extends WorkerHost {
     const { orderId } = job.data;
     const email = await this.confirmationEmails.build(orderId);
     if (!email) {
-      // A bug: the outbox row is written in the same transaction as the order.
       this.logger.error(
         `Order ${orderId} not found; email job goes to the failed set (DLQ)`,
       );

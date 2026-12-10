@@ -36,7 +36,6 @@ export type PricingProduct = Prisma.ProductGetPayload<{
 export type StockItem = { productId: string; quantity: number };
 
 // Code-unit order, not localeCompare: every process must sort ids the same way.
-// Also used to normalise the order request hash.
 export const sortByProductId = <T extends StockItem>(
   items: readonly T[],
 ): T[] =>
@@ -82,9 +81,6 @@ export class ProductsService {
     return productIds.map((id) => byId.get(id) as PricingProduct);
   }
 
-  // Conditional decrement per product, in sorted id order so concurrent
-  // multi-item orders lock rows in the same order and can't deadlock. Tries
-  // every product before failing, so the error lists all short ids.
   // 0 rows updated means short: unknown ids were already rejected by pricing.
   async reserveStock(
     tx: Prisma.TransactionClient,

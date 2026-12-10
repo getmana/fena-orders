@@ -21,10 +21,6 @@ const formatterFor = (currency: ApiCurrency): Intl.NumberFormat => {
 
 const DECIMAL_BASE = 10;
 
-/**
- * Formats integer minor units for display ("£89.00"). Display only, not pricing:
- * the minor-unit exponent comes from the currency's own fraction digits.
- */
 export const formatMoney = (
   amountMinor: number,
   currency: ApiCurrency,
@@ -41,12 +37,10 @@ const PERCENT_FORMATTER = new Intl.NumberFormat('en-GB', {
   maximumFractionDigits: MAX_PERCENT_FRACTION_DIGITS,
 });
 
-/** Formats basis points as a percentage ("12.5%"). Display only, not pricing. */
 export const formatPercentBps = (bps: number): string =>
   PERCENT_FORMATTER.format(bps / BPS_PER_UNIT);
 
 const REGION_NAMES = new Intl.DisplayNames('en-GB', { type: 'region' });
 
-/** "GB" → "United Kingdom". */
 export const countryName = (code: ApiCountry): string =>
   REGION_NAMES.of(code) ?? code;

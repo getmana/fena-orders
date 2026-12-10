@@ -15,7 +15,6 @@ const assertTestDatabase = async (prisma: PrismaClient): Promise<void> => {
   }
 };
 
-/** Empties every table except Prisma's migration history. Test databases only. */
 export const truncateAll = async (prisma: PrismaClient): Promise<void> => {
   await assertTestDatabase(prisma);
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`

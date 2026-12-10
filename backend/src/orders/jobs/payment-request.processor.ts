@@ -16,15 +16,6 @@ type PaymentRequestJobData = Extract<
   { type: 'payment_requested' | 'refund_requested' }
 >['payload'];
 
-// Sends a pending attempt (payment or refund) to the provider; the result
-// arrives later by webhook (docs/DECISIONS.md, "Payments" #3).
-//
-// Giving up is decided here, on the job's last call, not in an
-// @OnWorkerEvent('failed') handler: that event fires once, after BullMQ has
-// already moved the job to the failed set, so if the handler crashed (e.g.
-// Postgres briefly down) nothing would ever run it again and the order would
-// stay in `processing` for good. Here, a failure to record the outcome fails
-// the call itself, visibly, and the job can be retried by hand.
 @Processor(PAYMENT_REQUESTS_QUEUE, { concurrency: PAYMENT_REQUEST_CONCURRENCY })
 export class PaymentRequestProcessor extends WorkerHost {
   private readonly logger = new Logger(PaymentRequestProcessor.name);
@@ -39,7 +30,6 @@ export class PaymentRequestProcessor extends WorkerHost {
 
   async process(job: Job<PaymentRequestJobData>): Promise<void> {
     const { attemptId } = job.data;
-    // Re-check before acting: a duplicate job or a late retry is a no-op.
     const attempt = await this.attempts.findPending(attemptId);
     if (!attempt) {
       this.logger.log(`Attempt ${attemptId} is no longer pending; skipped`);

@@ -23,8 +23,6 @@ describe('Outbox relay', () => {
   const outbox = new OutboxService();
 
   beforeAll(async () => {
-    // Not WorkerModule: without ScheduleModule and OutboxRelayJob no timer runs,
-    // and the test calls publishPending() itself.
     moduleRef = await Test.createTestingModule({
       imports: [AppConfigModule, QueuesModule, PrismaModule],
       providers: [OutboxRelay],
@@ -42,8 +40,6 @@ describe('Outbox relay', () => {
 
   beforeEach(async () => {
     await truncateAll(prisma);
-    // obliterate, not drain: completed and failed jobs go too, and they are
-    // what makes BullMQ ignore a duplicate jobId.
     await Promise.all(queues.map((queue) => queue.obliterate({ force: true })));
   });
 
@@ -55,7 +51,6 @@ describe('Outbox relay', () => {
 
     expect(await relay.publishPending()).toBe(1);
 
-    // Simulates a crash after enqueueing and before saving published_at.
     await prisma.$executeRaw`UPDATE outbox SET published_at = NULL`;
     expect(await relay.publishPending()).toBe(1);
 

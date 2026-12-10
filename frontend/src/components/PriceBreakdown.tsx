@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 
 type TotalRowProps = { label: string; amount: string; strong?: boolean };
 
-/** One label/amount pair of the totals list. */
 const TotalRow = ({ label, amount, strong }: TotalRowProps) => (
   <div
     className={cn(
@@ -25,7 +24,6 @@ const TotalRow = ({ label, amount, strong }: TotalRowProps) => (
   </div>
 );
 
-/** The priced fields a quote and an order share (`OrderView` has all of them). */
 export type PriceSummary = Pick<
   QuoteView,
   | 'currency'
@@ -40,7 +38,6 @@ export type PriceSummary = Pick<
 >;
 
 /**
- * Every amount as the API returns it (quote or order), formatted in its currency.
  * Totals are a list below the table rather than its footer, so on narrow
  * screens only the line columns scroll (inside shadcn Table's own container)
  * and the totals are always in view.

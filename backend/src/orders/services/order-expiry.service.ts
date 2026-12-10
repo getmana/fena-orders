@@ -6,15 +6,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ProductsService } from '../../products/services/products.service';
 import { sourcesOf } from '../domain/order-state-machine';
 
-// Derived from the state machine: today `unpaid` and `failed`, never `processing`.
 const EXPIRABLE_STATUSES = sourcesOf('expired');
 const EXPIRY_BATCH_SIZE = 500;
 
 type ExpiredOrder = { customerId: string; couponId: string | null };
 
-// The single `→ expired` path: the sweeper uses it now, and the payment
-// webhook will use it for `processing → failed → expired` (docs/DECISIONS.md,
-// "Payments, outbox and idempotency" #9–#11).
 @Injectable()
 export class OrderExpiryService {
   private readonly logger = new Logger(OrderExpiryService.name);
@@ -26,11 +22,6 @@ export class OrderExpiryService {
     private readonly customers: CustomersService,
   ) {}
 
-  /**
-   * Expires the order if it may expire and its deadline has passed (database
-   * clock), with its side effects. Returns false when it didn't: another
-   * process won, or the order isn't overdue or expirable.
-   */
   async expireIfOverdue(
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -55,13 +46,7 @@ export class OrderExpiryService {
     return true;
   }
 
-  /**
-   * Expires one batch of overdue orders, oldest first, each in its own
-   * transaction. One failing order is logged and doesn't stop the rest.
-   * Returns how many orders it expired.
-   */
   async expireOverdue(): Promise<number> {
-    // No lock here: each order is re-checked by the conditional UPDATE.
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT id FROM orders
       WHERE payment_status = ANY(${EXPIRABLE_STATUSES}::payment_status[])

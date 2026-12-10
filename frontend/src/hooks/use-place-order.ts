@@ -17,11 +17,10 @@ type PlaceOrderVariables = { body: OrderRequest; idempotencyKey: string };
 type IdempotencyEntry = { fingerprint: string; key: string };
 
 /**
- * `POST /orders` with an Idempotency-Key. A new key is made only when the
- * request changes; resubmitting the same request (after a network error or a
- * 5xx) reuses it, and so do TanStack's own retries, because the key travels in
- * the mutation variables. A refused create stores nothing on the backend, so
- * reusing the key after a 4xx is safe too.
+ * A new Idempotency-Key is made only when the request changes; resubmitting the
+ * same request reuses it, and so do TanStack's own retries, because the key
+ * travels in the mutation variables. A refused create stores nothing on the
+ * backend, so reusing the key after a 4xx is safe too.
  *
  * When the order is refused because something changed since the quote (e.g.
  * stock sold out), the quote is refetched so the page shows what changed.
@@ -49,7 +48,6 @@ export const usePlaceOrder = () => {
         error instanceof ApiError &&
         error.code === 'IDEMPOTENCY_KEY_REUSED'
       ) {
-        // The key rule should make this impossible: it means a bug, not a user error.
         console.error('Place order: IDEMPOTENCY_KEY_REUSED');
       }
       if (describePlaceOrderError(error).requote) {
@@ -70,7 +68,6 @@ export const usePlaceOrder = () => {
     placeOrder,
     isPending: mutation.isPending,
     isSuccess: mutation.isSuccess,
-    /** When the last attempt failed; effects that move focus key on it. */
     failedAt: mutation.isError ? mutation.submittedAt : 0,
     problem: mutation.isError ? describePlaceOrderError(mutation.error) : null,
   };

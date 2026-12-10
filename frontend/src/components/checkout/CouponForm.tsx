@@ -13,7 +13,6 @@ type CouponFormProps = {
   inputRef: Ref<HTMLInputElement>;
 };
 
-/** `couponInput` is what's typed; the applied coupon (what's sent) lives in the quote hook. */
 export const CouponForm = ({
   appliedCoupon,
   onApply,

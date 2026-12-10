@@ -4,10 +4,8 @@ import type { Env } from '../config';
 import { Mailer, type MailerMessage } from './mailer';
 import { MailerUnavailableError } from './mailer.errors';
 
-// Stands in for a real email provider: logs the whole email instead of
-// sending it. It does not deduplicate by idempotency key; a real provider
-// would. Logging the address is acceptable for a local mock only: a real
-// adapter logs the key and the provider's message id, never the recipient.
+// Logging the recipient is acceptable for this local mock only: a real
+// adapter logs the key and the provider's message id, never the address.
 @Injectable()
 export class MockMailer extends Mailer {
   private readonly logger = new Logger(MockMailer.name);

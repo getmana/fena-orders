@@ -6,7 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 const PLACEHOLDER_LINES = 3;
 
-/** Shown until the cart is restored and the products are loaded, never "Your cart is empty". */
 export const CartSkeleton = () => (
   <>
     <p className="sr-only" role="status">
@@ -31,7 +30,6 @@ export const CartSkeleton = () => (
   </>
 );
 
-/** `headingRef`: focus lands here after the last line is removed (cart page). */
 export const EmptyCart = ({
   headingRef,
 }: {
@@ -50,7 +48,6 @@ export const EmptyCart = ({
 
 type CartLoadErrorProps = { onRetry: () => void; retrying: boolean };
 
-/** The product list didn't load. The cart is left as it is (nothing is pruned). */
 export const CartLoadError = ({ onRetry, retrying }: CartLoadErrorProps) => (
   <div role="alert" className="flex flex-col items-start gap-3">
     <p>We couldn&apos;t load your cart&apos;s products.</p>

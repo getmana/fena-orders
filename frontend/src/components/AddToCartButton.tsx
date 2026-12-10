@@ -14,7 +14,6 @@ import { useHydrated } from '@/stores/hydration';
 type AddToCartButtonProps = {
   productId: string;
   prices: readonly ProductPrice[];
-  /** In stock, or sold on backorder. */
   orderable: boolean;
 };
 

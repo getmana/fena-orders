@@ -1,9 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client';
 import type { Country, Currency } from '../../generated/prisma/enums';
 
-// Everything the email shows, read when the job runs: the order's own
-// snapshot, and the customer's current name and email (docs/DECISIONS.md,
-// "Orders" #3).
 export const CONFIRMATION_EMAIL_SELECT = {
   id: true,
   currency: true,
@@ -33,7 +30,6 @@ type ConfirmationEmailRow = Prisma.OrderGetPayload<{
   select: typeof CONFIRMATION_EMAIL_SELECT;
 }>;
 
-/** The email's content; the processor adds the idempotency key. */
 export type ConfirmationEmail = { to: string; subject: string; text: string };
 
 const LOCALE_BY_COUNTRY: Record<Country, string> = {
@@ -44,9 +40,6 @@ const LOCALE_BY_COUNTRY: Record<Country, string> = {
 const BPS_PER_UNIT = 10_000;
 const MAX_PERCENT_FRACTION_DIGITS = 2;
 
-// Display only: every amount was computed and stored when the order was
-// priced. The divisor comes from the currency's minor-unit digits (2 for GBP
-// and EUR), not from a hard-coded 100.
 const formatMoney = (
   amountMinor: number,
   currency: Currency,

@@ -23,8 +23,6 @@ describe('Order expiry', () => {
   let expiry: OrderExpiryService;
 
   beforeAll(async () => {
-    // Not WorkerModule: without ScheduleModule and OrderExpiryJob no timer
-    // runs, and the test calls expireOverdue() itself.
     moduleRef = await Test.createTestingModule({
       imports: [AppConfigModule, OrdersModule],
     }).compile();
@@ -42,7 +40,6 @@ describe('Order expiry', () => {
     await truncateAll(prisma);
   });
 
-  // A real order (stock and coupon reserved), then moved past its deadline.
   const createOverdueOrder = async (paymentStatus: PaymentStatus) => {
     const customer = await createCustomer(prisma);
     const product = await createProduct(prisma, { inStock: START_STOCK });

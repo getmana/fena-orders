@@ -3,8 +3,6 @@ import {
   type DomainErrorCode,
 } from '../../src/errors/domain-error';
 
-// Runs `run`, asserts it throws a DomainError with `code`, and returns the
-// error so the caller can check its details.
 export const expectDomainError = (
   run: () => unknown,
   code: DomainErrorCode,

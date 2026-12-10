@@ -1,6 +1,5 @@
 import type { AttemptType, PaymentStatus } from '../../generated/prisma/enums';
 
-/** A settled attempt's outcome; `pending` is not a result. */
 export type SettledAttemptStatus = 'succeeded' | 'failed';
 
 export type SettlementTransition = { from: PaymentStatus; to: PaymentStatus };

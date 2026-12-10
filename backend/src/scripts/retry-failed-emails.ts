@@ -1,7 +1,3 @@
-// Replays the email DLQ: moves every job in the email queue's failed set back
-// to waiting (docs/DECISIONS.md, "Payments, outbox and idempotency" #14).
-// Run with `npm run email:retry-failed` once the mailer works again.
-// Not part of the build (tsconfig.build.json excludes src/scripts); tsx runs it.
 import 'dotenv/config';
 import { Queue } from 'bullmq';
 import { validateEnv } from '../config/env.validation';

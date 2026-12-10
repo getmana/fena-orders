@@ -8,7 +8,6 @@ import { isUnderPath } from '@/lib/paths';
 import { CURRENCIES, isCurrency, useCurrencyStore } from '@/stores/currency';
 import { useHydrated } from '@/stores/hydration';
 
-/** Checkout and order pages show the customer's own currency, so the display switcher is hidden there. */
 const HIDE_CURRENCY_SWITCHER_ON = ['/checkout', '/orders'];
 
 export const CurrencySwitcher = () => {

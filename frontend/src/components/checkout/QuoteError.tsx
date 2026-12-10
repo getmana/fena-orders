@@ -6,11 +6,9 @@ import type { QuoteProblem } from '@/lib/checkout-errors';
 
 type QuoteErrorProps = {
   problem: QuoteProblem;
-  /** Product names by id, for naming the products a cart problem is about. */
   nameOf: (productId: string) => string;
   onRetry: () => void;
   retrying: boolean;
-  /** Focus lands here when the error appears. */
   alertRef: Ref<HTMLDivElement>;
 };
 
@@ -24,7 +22,6 @@ const cartProblemText = (
     : `Not enough stock for: ${names}.`;
 };
 
-/** Quote errors that aren't about the email or coupon field. Renders nothing for those. */
 export const QuoteError = ({
   problem,
   nameOf,

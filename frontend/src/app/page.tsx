@@ -2,8 +2,6 @@ import { ProductCard, ProductGrid } from '@/components/ProductCard';
 import { serverApiFetch } from '@/lib/api/server';
 import type { ProductView } from '@/lib/api/types';
 
-// ISR: the catalog is static HTML refreshed at most every 60 s. Stock is only a
-// hint here; order creation re-checks it (DECISIONS, "Checkout flow" #2).
 export const revalidate = 60;
 
 export default async function CatalogPage() {

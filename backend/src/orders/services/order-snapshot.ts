@@ -8,9 +8,6 @@ export type OrderIdentity = {
   expiresAt: Date;
 };
 
-// The order row and its lines as a snapshot of the pricing result
-// (docs/DECISIONS.md, "Orders" #1–2): later price, coupon or rate changes
-// never alter a placed order.
 export const toOrderCreateData = (
   { customer, products, coupon, priced }: PricingResult,
   identity: OrderIdentity,

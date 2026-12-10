@@ -14,7 +14,6 @@ type EmailFormProps = {
 };
 
 /**
- * Browser validation first (`type="email"`, `required`); the API's answer is shown in `error`.
  * Submit is disabled until hydrated: a native submit before React runs would be a
  * GET that puts the email in the URL. A disabled default button also blocks
  * implicit submission with Enter (HTML spec, "implicit submission").
@@ -55,7 +54,6 @@ export const EmailForm = ({
         />
         <FieldError id={errorId}>{error}</FieldError>
       </Field>
-      {/* Lines the button up with the input, under the label. */}
       <Button type="submit" disabled={!hydrated} className="sm:mt-6">
         {submitLabel}
       </Button>

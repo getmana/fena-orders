@@ -9,9 +9,7 @@ const idempotencyKeySchema = z.uuid({
   error: `${IDEMPOTENCY_KEY_HEADER} header must be a UUID`,
 });
 
-// The validated Idempotency-Key header, lowercased (UUIDs are
-// case-insensitive, so `ABC…` and `abc…` are the same key).
-// It validates the header itself: the global StandardSchemaValidationPipe skips
+// Validates the header itself: the global StandardSchemaValidationPipe skips
 // custom decorators unless validateCustomDecorators is set app-wide, and its
 // issue path for a bare header would be empty.
 export const IdempotencyKey = createParamDecorator(

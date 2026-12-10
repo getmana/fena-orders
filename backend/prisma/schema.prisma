@@ -1,6 +1,3 @@
-// Orders module: data model.
-// Reasons for each decision: docs/DECISIONS.md. Short rules: CLAUDE.md.
-
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
@@ -35,7 +32,6 @@ enum Category {
   @@map("category")
 }
 
-/// Only paymentStatus is stored; orderStatus is computed in code.
 enum PaymentStatus {
   unpaid
   processing
@@ -63,7 +59,6 @@ enum AttemptStatus {
   @@map("attempt_status")
 }
 
-/// Read only by MockPaymentProvider; domain code never uses it.
 enum SimulatedOutcome {
   success
   failure
@@ -102,11 +97,8 @@ model Coupon {
   id                 String    @id @default(uuid(7)) @db.Uuid // the brief's coupons have no id
   customerId         String    @map("customer_id")
   code               String
-  /// Also means "used": set to true when an order reserves it, back to false if that order expires.
   expired            Boolean   @default(false)
-  /// Basis points: 15% = 1500 (seed: discountPercentage × 100).
   discountPercentBps Int       @map("discount_percent_bps")
-  /// null = applies to every product.
   category           Category?
 
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -120,7 +112,6 @@ model Product {
   id                         String    @id // provided string id, kept as is
   name                       String
   shortDescription           String    @map("short_description")
-  /// May go negative when allowSellingWhenOutOfStock is true (backorder). No CHECK on purpose.
   inStock                    Int       @map("in_stock")
   allowSellingWhenOutOfStock Boolean   @map("allow_selling_when_out_of_stock")
   category                   Category?
@@ -131,7 +122,6 @@ model Product {
   @@map("products")
 }
 
-/// The brief's nested `priceList` as rows. No row for a currency = not sold in it.
 model ProductPrice {
   productId   String   @map("product_id")
   currency    Currency
@@ -145,7 +135,6 @@ model ProductPrice {
 
 // ─── Orders module ───────────────────────────────────────────────────────────
 
-/// A financial record: immutable after creation except for paymentStatus.
 model Order {
   id         String @id @default(uuid(7)) @db.Uuid
   customerId String @map("customer_id")
@@ -189,7 +178,6 @@ model Order {
   @@map("orders")
 }
 
-/// One line per product (the API rejects repeated product ids with 400).
 model OrderItem {
   orderId   String @map("order_id") @db.Uuid
   productId String @map("product_id")
@@ -210,16 +198,13 @@ model OrderItem {
   @@map("order_items")
 }
 
-/// One customer Pay or Refund = one row. Technical retries reuse the row (BullMQ job retries).
 model PaymentAttempt {
-  /// Also the idempotency key sent to the provider, so every retry reuses it.
   id                String            @id @default(uuid(7)) @db.Uuid
   orderId           String            @map("order_id") @db.Uuid
   type              AttemptType
   status            AttemptStatus     @default(pending)
   amountMinor       Int               @map("amount_minor") // = order.totalMinor (full payment / full refund)
   currency          Currency
-  /// The client's Idempotency-Key for this Pay / Refund request.
   idempotencyKey    String            @map("idempotency_key")
   simulatedOutcome  SimulatedOutcome  @map("simulated_outcome")
   providerReference String?           @unique @map("provider_reference")
@@ -235,7 +220,6 @@ model PaymentAttempt {
   @@map("payment_attempts")
 }
 
-/// Written in the same transaction as the state change. The relay is the only publisher.
 model OutboxMessage {
   id          String     @id @default(uuid(7)) @db.Uuid // = BullMQ jobId
   type        OutboxType
@@ -247,7 +231,6 @@ model OutboxMessage {
   @@map("outbox")
 }
 
-/// Inserted in the same transaction as the state change: a duplicate delivery stops at the primary key.
 model ProcessedWebhookEvent {
   eventId    String   @id @map("event_id") // the provider's event id
   attemptId  String   @map("attempt_id") @db.Uuid

@@ -13,7 +13,6 @@ import {
 } from './payment-provider';
 import { ProviderUnavailableError } from './payment-provider.errors';
 
-// Like a provider that answers by webhook a little later.
 const MOCK_WEBHOOK_DELAY_MS = 2_000;
 
 const WEBHOOK_OUTCOME: Record<SimulatedOutcome, MockWebhookJobData['outcome']> =
@@ -22,9 +21,6 @@ const WEBHOOK_OUTCOME: Record<SimulatedOutcome, MockWebhookJobData['outcome']> =
     failure: 'failed',
   };
 
-// Stands in for a real provider (docs/DECISIONS.md, "Payments" #13). The
-// webhook is a delayed job keyed by the idempotency key, so a repeated key is
-// one payment: BullMQ ignores a job whose id is already stored.
 @Injectable()
 export class MockPaymentProvider extends PaymentProvider {
   constructor(
@@ -39,7 +35,6 @@ export class MockPaymentProvider extends PaymentProvider {
     idempotencyKey,
     simulatedOutcome,
   }: ProviderRequest): Promise<ProviderAcceptance> {
-    // Before accepting anything: a temporary failure has no effect at all.
     const failureRate = this.config.get('MOCK_PROVIDER_FAILURE_RATE', {
       infer: true,
     });

@@ -27,9 +27,6 @@ export type PricingResult = {
   priced: PricedOrder;
 };
 
-// Loads everything pricing needs and prices the order. Takes the db client so
-// order creation can run it inside its own transaction. No stock check here:
-// order creation reserves stock with a conditional UPDATE instead.
 @Injectable()
 export class OrderPricingService {
   constructor(
@@ -46,8 +43,6 @@ export class OrderPricingService {
     return this.priceForCustomer(db, customer, request);
   }
 
-  // For callers that already loaded the customer (order creation needs its id
-  // for the idempotency lock before pricing).
   async priceForCustomer(
     db: Prisma.TransactionClient,
     customer: PricingCustomer,

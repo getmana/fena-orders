@@ -4,7 +4,6 @@ export const MIN_QUANTITY = 1;
 export const MAX_QUANTITY = 99;
 export const MAX_CART_LINES = 50;
 
-/** Whole number within MIN_QUANTITY..MAX_QUANTITY; anything non-numeric becomes MIN_QUANTITY. */
 export const clampQuantity = (quantity: number): number => {
   if (!Number.isFinite(quantity)) return MIN_QUANTITY;
   return Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, Math.trunc(quantity)));

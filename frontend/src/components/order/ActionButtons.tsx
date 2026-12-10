@@ -18,12 +18,10 @@ const OUTCOMES = [
 
 type ActionButtonsProps = {
   action: OrderAction;
-  /** The outcome of the request in flight; both buttons are disabled meanwhile. */
   pendingOutcome: SimulatedOutcome | undefined;
   onSend: (outcome: SimulatedOutcome) => void;
 };
 
-/** "Pay (simulate success)" / "Pay (simulate failure)", or the Refund pair. */
 export const ActionButtons = ({
   action,
   pendingOutcome,

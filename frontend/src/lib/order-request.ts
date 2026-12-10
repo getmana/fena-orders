@@ -1,6 +1,5 @@
 import type { OrderItemRequest, OrderRequest } from '@/lib/api/types';
 
-/** The body of `POST /orders/quote` and `POST /orders`; no `couponCode` key when none is applied. */
 export const buildOrderRequest = (
   email: string,
   items: readonly OrderItemRequest[],

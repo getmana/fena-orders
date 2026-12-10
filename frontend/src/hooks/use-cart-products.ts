@@ -8,11 +8,6 @@ import type { ProductView } from '@/lib/api/types';
 import { useCartStore } from '@/stores/cart';
 import { useHydrated } from '@/stores/hydration';
 
-/**
- * The product list the cart page reads names and prices from. Once the cart is
- * restored and the list has loaded, drops cart lines for products the API no
- * longer returns, and counts them for the page's notice.
- */
 export const useCartProducts = () => {
   const hydrated = useHydrated();
   const items = useCartStore((s) => s.items);

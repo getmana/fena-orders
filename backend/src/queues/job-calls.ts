@@ -10,7 +10,6 @@ export const callCount = (job: Job): { call: number; maxCalls: number } => ({
   maxCalls: job.opts.attempts ?? BULLMQ_DEFAULT_ATTEMPTS,
 });
 
-/** The same rule BullMQ uses to decide no retry is left after this call fails. */
 export const isLastCall = (job: Job): boolean => {
   const { call, maxCalls } = callCount(job);
   return call >= maxCalls;

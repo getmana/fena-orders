@@ -31,7 +31,6 @@ export const OrderScreen = ({ id }: { id: string }) => {
   const deadlinePassed = useDeadlinePassed(order?.expiresAt);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  // On load and on arrival from checkout.
   useEffect(() => {
     headingRef.current?.focus();
   }, []);

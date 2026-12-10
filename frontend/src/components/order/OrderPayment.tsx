@@ -29,7 +29,6 @@ export const OrderPayment = ({ order, deadlinePassed }: OrderPaymentProps) => {
     if (sentAt !== 0) headingRef.current?.focus();
   }, [sentAt]);
 
-  // Failed: focus goes to the reason.
   const failedAt = Math.max(pay.failedAt, refund.failedAt);
   useEffect(() => {
     if (failedAt !== 0) problemRef.current?.focus();
@@ -45,7 +44,6 @@ export const OrderPayment = ({ order, deadlinePassed }: OrderPaymentProps) => {
       >
         Payment
       </h2>
-      {/* The page's only live region: status changes from polling or a click. */}
       <p role="status">{explainStatus(order, deadlinePassed)}</p>
       {payable && <Countdown expiresAt={order.expiresAt} />}
       {problem && (

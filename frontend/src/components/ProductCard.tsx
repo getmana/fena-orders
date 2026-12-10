@@ -21,7 +21,6 @@ const CATEGORY_LABEL: Record<Category, string> = {
 };
 const NO_CATEGORY_LABEL = 'Uncategorised';
 
-/** The grid of product cards, shared by the page and its loading state. */
 export const ProductGrid = ({ children }: { children: ReactNode }) => (
   <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {children}
@@ -55,7 +54,6 @@ export const ProductCard = ({ product }: { product: ProductView }) => (
   </Card>
 );
 
-/** Placeholder with the card's layout, for the route's loading state. */
 export const ProductCardSkeleton = () => (
   <Card className="h-full" aria-hidden>
     <CardHeader>

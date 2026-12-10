@@ -1,18 +1,9 @@
-// Seeds customers, coupons, products and prices from prisma/seed-data.json.
-//
-// seed-data.json keeps the brief's original shape (nested priceList and discountCoupons).
-// This file is the only place that knows that shape and maps it to the schema.
-// It upserts, so running it twice is safe.
-//
-// Run: npx prisma db seed   (configured in prisma.config.ts)
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
 import type { Category, Country, Currency } from '../src/generated/prisma/enums';
-
-// ─── The brief's data structures ─────────────────────────────────────────────
 
 type SeedCategory = 'furniture' | 'electronics' | null;
 
@@ -54,9 +45,6 @@ interface SeedData {
   products: SeedProduct[];
 }
 
-// ─── Mapping ─────────────────────────────────────────────────────────────────
-
-/** 15 → 1500, 12.5 → 1250. Rejects values outside (0, 100]. */
 function percentToBps(percent: number): number {
   const bps = Math.round(percent * 100);
   if (!Number.isFinite(bps) || bps <= 0 || bps > 10_000) {
@@ -73,7 +61,6 @@ function normaliseCouponCode(code: string): string {
   return code.trim().toUpperCase();
 }
 
-/** { gbpMinor, eurMinor } → one row per currency that has a price. */
 function priceRows(priceList: SeedPriceList): { currency: Currency; amountMinor: number }[] {
   const rows: { currency: Currency; amountMinor: number | undefined }[] = [
     { currency: 'GBP', amountMinor: priceList.gbpMinor },
@@ -83,8 +70,6 @@ function priceRows(priceList: SeedPriceList): { currency: Currency; amountMinor:
     (row): row is { currency: Currency; amountMinor: number } => row.amountMinor != null,
   );
 }
-
-// ─── Seed ────────────────────────────────────────────────────────────────────
 
 async function seed(prisma: PrismaClient, data: SeedData): Promise<void> {
   for (const c of data.customers) {

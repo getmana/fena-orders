@@ -9,7 +9,6 @@ import {
 
 const ALL_CURRENCIES: Currency[] = ['GBP', 'EUR'];
 
-// Same amount in every listed currency.
 const line = (
   productId: string,
   category: Category | null,

@@ -26,7 +26,6 @@ describe('Pay, refund and payment webhook', () => {
 
   const http = () => request(app.getHttpServer());
 
-  // A real order (stock and coupon reserved) placed over HTTP.
   const placeOrder = async () => {
     const customer = await createCustomer(prisma);
     const product = await createProduct(prisma, { inStock: START_STOCK });
@@ -75,7 +74,6 @@ describe('Pay, refund and payment webhook', () => {
     eventId = randomUUID(),
   ) => http().post('/webhooks/payments').send({ eventId, attemptId, outcome });
 
-  // Pay, then the provider's webhook with the given outcome.
   const payAndSettle = async (orderId: string, outcome: WebhookOutcome) => {
     expect((await requestPayment(orderId, 'pay')).status).toBe(HTTP_ACCEPTED);
     const attemptId = await pendingAttemptId(orderId, 'payment');

@@ -3,7 +3,6 @@ const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   timeStyle: 'short',
 });
 
-/** "10 Dec 2026, 14:05" in the browser's time zone. */
 export const formatDateTime = (iso: string): string =>
   DATE_TIME_FORMATTER.format(new Date(iso));
 

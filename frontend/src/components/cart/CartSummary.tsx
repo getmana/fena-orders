@@ -7,7 +7,6 @@ import { formatMoney } from '@/lib/money';
 type CartSummaryProps = {
   subtotalMinor: number;
   currency: ApiCurrency;
-  /** Names of cart products with no price in `currency`. */
   unpricedNames: readonly string[];
 };
 

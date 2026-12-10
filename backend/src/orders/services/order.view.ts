@@ -9,8 +9,6 @@ import type {
 } from '../../generated/prisma/enums';
 import { type OrderStatus, toOrderStatus } from '../domain/order-state-machine';
 
-// Never selects customerId, idempotencyKey or requestHash, nor an attempt's
-// idempotencyKey or simulatedOutcome: they must not reach the API.
 export const ORDER_VIEW_SELECT = {
   id: true,
   createdAt: true,
@@ -37,7 +35,6 @@ export const ORDER_VIEW_SELECT = {
     },
     orderBy: { productId: 'asc' },
   },
-  // The newest attempt only; the UUIDv7 id breaks createdAt ties.
   attempts: {
     select: { type: true, status: true, failureReason: true },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -51,7 +48,6 @@ type OrderViewRow = Prisma.OrderGetPayload<{
 
 export type OrderLineView = OrderViewRow['items'][number];
 
-// Money fields, coupon and lines have the same shape as QuoteView.
 export type OrderView = {
   id: string;
   createdAt: Date;

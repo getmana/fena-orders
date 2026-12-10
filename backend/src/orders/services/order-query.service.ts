@@ -29,9 +29,7 @@ export class OrderQueryService {
     return toOrderView(order);
   }
 
-  // `email` must already be trimmed and lowercased. Unknown email →
-  // CUSTOMER_NOT_FOUND, as in the quote. Newest first; `id` (UUIDv7) breaks
-  // ties between orders created in the same millisecond.
+  // `email` must already be trimmed and lowercased.
   async listByEmail(email: string): Promise<OrderSummaryView[]> {
     const customer = await this.customers.findByEmail(this.prisma, email);
     const orders = await this.prisma.order.findMany({

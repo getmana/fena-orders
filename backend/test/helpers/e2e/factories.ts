@@ -8,12 +8,9 @@ import type {
 } from '../../../src/generated/prisma/client';
 import type { Currency } from '../../../src/generated/prisma/enums';
 
-// Each factory builds a valid row with unique ids, emails and codes; tests
-// override only the fields their scenario is about.
-
 const DEFAULT_STOCK = 10;
-const DEFAULT_PRICE_GBP_MINOR = 10_000; // £100.00
-const DEFAULT_COUPON_BPS = 1_000; // 10%
+const DEFAULT_PRICE_GBP_MINOR = 10_000;
+const DEFAULT_COUPON_BPS = 1_000;
 
 const uniqueSuffix = (): string => randomUUID().slice(0, 8);
 
@@ -39,7 +36,6 @@ export const createCustomer = (
 type ProductOverrides = Partial<
   Omit<Prisma.ProductUncheckedCreateInput, 'prices'>
 > & {
-  /** One row per currency; omit a currency to leave the product unsold in it. */
   prices?: Partial<Record<Currency, number>>;
 };
 

@@ -2,9 +2,8 @@ import { createHash } from 'node:crypto';
 import { sortByProductId } from '../../products/services/products.service';
 import type { PricingRequest } from './order-pricing.service';
 
-// SHA-256 of the normalised request: the same key with a different body gets
-// 422. The input is already validated (email lowercased, code uppercased), the
-// keys are in a fixed order and items are sorted, so equivalent bodies match.
+// Equivalent bodies must hash the same: the input is already normalised by
+// validation, the keys are in a fixed order and the items are sorted.
 export const hashOrderRequest = ({
   email,
   couponCode,

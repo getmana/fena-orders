@@ -9,11 +9,6 @@ const RELAY_BATCH_SIZE = 100;
 
 type PendingRow = { id: string; type: OutboxType; payload: unknown };
 
-// The only publisher (docs/DECISIONS.md, "Payments, outbox and idempotency"
-// #4, #5 and #11). SKIP LOCKED lets several workers split the pending rows.
-// If an enqueue fails, the whole transaction rolls back: jobs already added
-// stay in Redis, and the next tick re-adds them with the same jobId, which
-// BullMQ ignores while the first job is still stored.
 @Injectable()
 export class OutboxRelay {
   private readonly queues: Record<OutboxType, Queue>;
@@ -30,7 +25,6 @@ export class OutboxRelay {
     };
   }
 
-  /** Publishes one batch of unpublished rows; returns how many it published. */
   publishPending(): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<PendingRow[]>`

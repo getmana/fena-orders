@@ -1,12 +1,6 @@
 import { ApiError, isRecord } from '@/lib/api/errors';
 import type { OrderView, PaymentStatus } from '@/lib/api/types';
 
-// Everything the order page shows for a status, in one place: badge, explanation,
-// which actions are offered, whether to poll, and what a refused action means.
-// Status values: TRANSITIONS in backend/src/orders/domain/order-state-machine.ts;
-// failure reasons and lastAttempt: DECISIONS "Payments, outbox and idempotency" #3, #6, #12.
-
-/** Poll interval while the backend is settling something (DECISIONS "Checkout flow" #7). */
 export const POLL_INTERVAL_MS = 1000;
 
 export type OrderAction = 'pay' | 'refund';
@@ -30,18 +24,15 @@ export const badgeFor = (status: PaymentStatus) => BADGES[status];
 const isPaymentStatus = (value: unknown): value is PaymentStatus =>
   typeof value === 'string' && Object.hasOwn(BADGES, value);
 
-/** Statuses Pay is accepted from, before the deadline. */
 const PAYABLE_STATUSES: ReadonlySet<PaymentStatus> = new Set([
   'unpaid',
   'failed',
 ]);
-/** Statuses that change on their own once the provider answers. */
 const SETTLING_STATUSES: ReadonlySet<PaymentStatus> = new Set([
   'processing',
   'refunding',
 ]);
 
-/** By the client clock, so approximate: the server decides (a late Pay gets 409). */
 export const isDeadlinePassed = (order: OrderView, now: number): boolean =>
   Date.parse(order.expiresAt) <= now;
 
@@ -51,7 +42,6 @@ export const canPay = (order: OrderView, deadlinePassed: boolean): boolean =>
 export const canRefund = (order: OrderView): boolean =>
   order.paymentStatus === 'paid';
 
-/** Payable status but past the deadline: the sweeper expires it within ~10 s. */
 const isAwaitingExpiry = (order: OrderView, deadlinePassed: boolean): boolean =>
   PAYABLE_STATUSES.has(order.paymentStatus) && deadlinePassed;
 
@@ -75,7 +65,6 @@ const PAYMENT_FAILURE_MESSAGES: Readonly<Partial<Record<string, string>>> = {
   provider_rejected: 'The payment was rejected.',
 };
 
-/** The text of the page's live region; empty when there is nothing to announce. */
 export const explainStatus = (
   order: OrderView,
   deadlinePassed: boolean,
@@ -129,13 +118,11 @@ const CANT_PAY = "This order can't be paid right now.";
 const CANT_REFUND = "This order can't be refunded right now.";
 const REQUEST_FAILED = "We couldn't send your request. Try again.";
 
-/** `details.paymentStatus` of ORDER_NOT_PAYABLE / ORDER_NOT_REFUNDABLE. */
 const paymentStatusOf = (details: unknown): PaymentStatus | undefined =>
   isRecord(details) && isPaymentStatus(details.paymentStatus)
     ? details.paymentStatus
     : undefined;
 
-/** A failed Pay / Refund in words; never the raw code. */
 export const describeActionError = (error: unknown): string => {
   if (!(error instanceof ApiError)) return REQUEST_FAILED;
   const status = paymentStatusOf(error.details);
@@ -149,7 +136,6 @@ export const describeActionError = (error: unknown): string => {
   }
 };
 
-/** Unknown id, or one that isn't a UUID (the API answers 400 VALIDATION_ERROR). */
 export const isOrderNotFound = (error: unknown): boolean =>
   error instanceof ApiError &&
   (error.code === 'ORDER_NOT_FOUND' || error.code === 'VALIDATION_ERROR');

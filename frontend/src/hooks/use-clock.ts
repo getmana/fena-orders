@@ -2,10 +2,6 @@
 
 import { useEffect, useState } from 'react';
 
-/**
- * The current time, updated every `intervalMs`. For display only (a countdown):
- * it never drives fetching, which TanStack Query's refetchInterval does.
- */
 export const useNow = (intervalMs: number): number => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

@@ -29,7 +29,6 @@ export const CheckoutForm = ({ checkout, placeOrder }: CheckoutFormProps) => {
   const quoteAlertRef = useRef<HTMLDivElement>(null);
   const placeAlertRef = useRef<HTMLParagraphElement>(null);
 
-  // Names for products a failed quote is about (it has no lines to read them from).
   const products = useQuery({
     ...productsQueryOptions,
     enabled: problem.cartProblem !== undefined,
@@ -38,7 +37,6 @@ export const CheckoutForm = ({ checkout, placeOrder }: CheckoutFormProps) => {
     products.data?.find((product) => product.id === productId)?.name ??
     productId;
 
-  // Focus moves to the first problem of each new quote failure.
   const focusTarget: FocusTarget = problem.emailError
     ? 'email'
     : couponError

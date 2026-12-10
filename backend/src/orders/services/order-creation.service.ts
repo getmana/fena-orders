@@ -13,16 +13,10 @@ import { hashOrderRequest } from './order-request-hash';
 import { toOrderCreateData } from './order-snapshot';
 import { ORDER_VIEW_SELECT, type OrderView, toOrderView } from './order.view';
 
-// The payment deadline: expiresAt = createdAt + 10 min, fixed.
 const ORDER_TTL_MINUTES = 10;
 
 type OrderTimestamps = { createdAt: Date; expiresAt: Date };
 
-// Order creation: lock → look up → act (docs/DECISIONS.md, "Payments, outbox
-// and idempotency" #1). The advisory lock on (customer, key) makes a
-// concurrent duplicate wait until the first commits, then find its order and
-// replay it, so the unique index on (customer_id, idempotency_key) is only a
-// safety net: a P2002 here would be a bug, and it isn't caught.
 @Injectable()
 export class OrderCreationService {
   constructor(
@@ -74,10 +68,7 @@ export class OrderCreationService {
   }
 }
 
-// Transaction-scoped: released at commit or rollback. $executeRaw because
-// pg_advisory_xact_lock returns void, which $queryRaw can't deserialise.
-// The 64-bit hash can collide; that only makes two unrelated requests wait
-// for each other, since the lookup that follows uses the real key.
+// $executeRaw: pg_advisory_xact_lock returns void, which $queryRaw can't deserialise.
 const lockIdempotencyKey = async (
   tx: Prisma.TransactionClient,
   customerId: string,
@@ -87,9 +78,6 @@ const lockIdempotencyKey = async (
     SELECT pg_advisory_xact_lock(hashtextextended(${`${customerId}:${idempotencyKey}`}::text, 0))`;
 };
 
-// Both from the database clock: now() is the transaction start time, so one
-// reading gives both values, and the deadline matches the SQL comparisons
-// (`expires_at > now()`) used by Pay and the sweeper.
 const readTimestamps = async (
   tx: Prisma.TransactionClient,
 ): Promise<OrderTimestamps> => {

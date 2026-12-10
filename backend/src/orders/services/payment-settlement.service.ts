@@ -19,7 +19,6 @@ export type PaymentWebhookEvent = {
   outcome: SettledAttemptStatus;
 };
 
-/** Why the worker gave up on a provider call (docs/DECISIONS.md, #3). */
 export type ProviderFailureReason =
   'provider_rejected' | 'provider_unavailable';
 
@@ -29,10 +28,6 @@ type AttemptResult =
 
 type SettledAttempt = { orderId: string; type: AttemptType };
 
-// Settles a pending attempt and moves its order, in one transaction: from the
-// provider's webhook, or from the worker when provider retries run out
-// (docs/DECISIONS.md, "Payments, outbox and idempotency" #3, #6, #8, #9).
-// Lock order: attempt → order → products → coupon → customer (#10).
 @Injectable()
 export class PaymentSettlementService {
   private readonly logger = new Logger(PaymentSettlementService.name);
@@ -65,8 +60,6 @@ export class PaymentSettlementService {
         : { status: 'failed', failureReason: 'declined' };
 
     await this.prisma.$transaction(async (tx) => {
-      // ON CONFLICT DO NOTHING: a duplicate delivery inserts nothing (a
-      // concurrent one waits for its twin to commit first), so no P2002.
       const { count } = await tx.processedWebhookEvent.createMany({
         data: [{ eventId, attemptId }],
         skipDuplicates: true,
@@ -76,7 +69,6 @@ export class PaymentSettlementService {
     });
   }
 
-  /** For the worker: provider retries ran out, or the provider rejected the request. */
   async fail(
     attemptId: string,
     failureReason: ProviderFailureReason,
@@ -86,7 +78,6 @@ export class PaymentSettlementService {
     );
   }
 
-  /** Returns false when the attempt was no longer pending (nothing changed). */
   private async settle(
     tx: Prisma.TransactionClient,
     attemptId: string,
@@ -119,7 +110,6 @@ export class PaymentSettlementService {
       );
     }
 
-    // Side effects belong to the transition, not to the status reached (#8).
     if (from === 'processing' && to === 'paid') {
       await this.customers.incrementCompletedOrders(tx, order.customerId);
       await this.outbox.add(tx, {
@@ -128,15 +118,11 @@ export class PaymentSettlementService {
       });
     }
     if (from === 'processing' && to === 'failed') {
-      // processing → failed → expired when past the deadline (#9).
       await this.orderExpiry.expireIfOverdue(tx, attempt.orderId);
     }
     return true;
   }
 
-  // An attempt settled one way and now reported the other (e.g. the worker
-  // marked it provider_unavailable, then the provider reports success) may
-  // mean money moved on an order we consider failed: flag it for review.
   private async reportConflictingOutcome(
     tx: Prisma.TransactionClient,
     attemptId: string,

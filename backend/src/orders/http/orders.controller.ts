@@ -56,7 +56,6 @@ export class OrdersController {
     return this.quotes.quote(body);
   }
 
-  // 201 for a new order and for a replay of the same key.
   @Post()
   @HttpCode(HttpStatus.CREATED)
   create(
@@ -66,7 +65,6 @@ export class OrdersController {
     return this.orderCreation.create(body, idempotencyKey);
   }
 
-  // 202 for a new request and for a replay: the outcome arrives later.
   @Post(':id/pay')
   @HttpCode(HttpStatus.ACCEPTED)
   pay(

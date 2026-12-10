@@ -1,7 +1,6 @@
 import type { Category, Country, Currency } from '../../generated/prisma/enums';
 import { DomainError } from '../../errors/domain-error';
 
-// Destination standard rates (docs/DECISIONS.md, "Pricing and VAT").
 export const VAT_RATE_BPS: Record<Country, number> = { GB: 2000, IE: 2300 };
 
 const BPS_DENOMINATOR = 10_000;
@@ -15,7 +14,7 @@ export type PricingLineInput = {
 
 export type PricingCoupon = {
   discountPercentBps: number;
-  category: Category | null; // null = all lines
+  category: Category | null;
 };
 
 export type PricingInput = {
@@ -62,7 +61,6 @@ const findUnitPrice = (
 ): number | undefined =>
   line.prices.find((price) => price.currency === currency)?.amountMinor;
 
-// Returns each line's unit price, or throws listing every unpriced product.
 const resolveUnitPrices = (
   lines: readonly PricingLineInput[],
   currency: Currency,
@@ -107,8 +105,6 @@ const priceLine = (
   };
 };
 
-// Coupon ownership and `expired` need the database and are checked by the
-// caller; request validation (quantity, repeated ids) belongs to the API layer.
 export const priceOrder = ({
   currency,
   deliveryCountry,
@@ -124,7 +120,6 @@ export const priceOrder = ({
   const subtotalMinor = sum(pricedLines.map((line) => line.subtotalMinor));
   const discountMinor = sum(pricedLines.map((line) => line.discountMinor));
   const vatRateBps = VAT_RATE_BPS[deliveryCountry];
-  // VAT once per order, on the discounted net.
   const vatMinor = applyBpsHalfUp(subtotalMinor - discountMinor, vatRateBps);
 
   return {

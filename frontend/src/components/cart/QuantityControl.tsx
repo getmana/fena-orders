@@ -14,7 +14,6 @@ type QuantityControlProps = {
   quantity: number;
 };
 
-/** − / number input / +. Every change goes through the store, which clamps to 1–99. */
 export const QuantityControl = ({
   productId,
   productName,

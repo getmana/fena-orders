@@ -8,8 +8,6 @@ import type { MockWebhookJobData } from '../mock-webhook';
 const WEBHOOK_TIMEOUT_MS = 5_000;
 const WEBHOOK_CONCURRENCY = 10;
 
-// The mock provider's webhook delivery. Any non-2xx answer, timeout or network
-// error throws, so BullMQ resends it, like a real provider does.
 @Processor(MOCK_PROVIDER_WEBHOOKS_QUEUE, { concurrency: WEBHOOK_CONCURRENCY })
 export class MockWebhookProcessor extends WorkerHost {
   constructor(private readonly config: ConfigService<Env, true>) {

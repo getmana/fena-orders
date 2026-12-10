@@ -2,8 +2,6 @@ import type { Prisma } from '../../generated/prisma/client';
 import type { Currency, PaymentStatus } from '../../generated/prisma/enums';
 import { type OrderStatus, toOrderStatus } from '../domain/order-state-machine';
 
-// The "my orders" list row. Like ORDER_VIEW_SELECT, never selects customerId,
-// idempotencyKey or requestHash.
 export const ORDER_SUMMARY_SELECT = {
   id: true,
   createdAt: true,
@@ -26,7 +24,7 @@ export type OrderSummaryView = {
   orderStatus: OrderStatus;
   currency: Currency;
   totalMinor: number;
-  itemCount: number; // units: Σ quantity over the lines
+  itemCount: number;
 };
 
 export const toOrderSummaryView = (row: OrderSummaryRow): OrderSummaryView => ({

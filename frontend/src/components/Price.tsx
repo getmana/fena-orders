@@ -7,7 +7,6 @@ import { priceIn } from '@/lib/products';
 import { useCurrencyStore } from '@/stores/currency';
 import { useHydrated } from '@/stores/hydration';
 
-/** The price in the display currency. Until the stores are restored, a skeleton, never the default currency. */
 export const Price = ({ prices }: { prices: readonly ProductPrice[] }) => {
   const hydrated = useHydrated();
   const currency = useCurrencyStore((s) => s.currency);

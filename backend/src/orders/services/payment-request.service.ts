@@ -24,13 +24,9 @@ type PaymentRequestKind = {
     { payload: { attemptId: string } }
   >['type'];
   rejectCode: DomainErrorCode;
-  // Pay is refused at and after the deadline (`expires_at > now()`, the
-  // complement of the sweeper's `expires_at <= now()`); refunds have none.
   requiresOpenDeadline: boolean;
 };
 
-// Sources derived from the state machine: Pay from `unpaid` or `failed`
-// (customer retry), Refund from `paid`.
 const PAY: PaymentRequestKind = {
   attemptType: 'payment',
   target: 'processing',
@@ -52,11 +48,6 @@ const REFUND: PaymentRequestKind = {
 type LockedOrder = { paymentStatus: PaymentStatus };
 type MovedOrder = { totalMinor: number; currency: Currency };
 
-// Pay and Refund requests: lock → look up → act, in one transaction
-// (docs/DECISIONS.md, "Payments, outbox and idempotency" #1). The order row
-// lock makes a concurrent duplicate wait for its twin to commit, then find the
-// twin's attempt and replay it instead of getting 409. The unique index on
-// (order_id, idempotency_key) is only a safety net; its P2002 isn't caught.
 @Injectable()
 export class PaymentRequestService {
   constructor(
@@ -115,7 +106,7 @@ export class PaymentRequestService {
         data: {
           orderId,
           type: kind.attemptType,
-          amountMinor: moved.totalMinor, // full payment / full refund
+          amountMinor: moved.totalMinor,
           currency: moved.currency,
           idempotencyKey,
           simulatedOutcome,
@@ -131,7 +122,6 @@ export class PaymentRequestService {
   }
 }
 
-// FOR UPDATE: serialises concurrent requests for this order until commit.
 const lockOrder = async (
   tx: Prisma.TransactionClient,
   orderId: string,
@@ -146,9 +136,7 @@ const lockOrder = async (
   return order;
 };
 
-// Conditional update: moves the order only from a status the state machine
-// allows (and, for Pay, before the deadline on the database clock). Raw SQL
-// skips @updatedAt, so updated_at is set here. Returns null when no row moved.
+// Raw SQL skips @updatedAt, so updated_at is set here.
 const moveOrder = async (
   tx: Prisma.TransactionClient,
   orderId: string,

@@ -13,9 +13,6 @@ import { useHydrated } from '@/stores/hydration';
 const NO_PROBLEM: QuoteProblem = {};
 
 /**
- * The checkout quote: `POST /orders/quote` as a query keyed by email, cart and
- * applied coupon, so any change re-quotes and earlier answers stay cached.
- *
  * A coupon error is shown under the coupon field and the applied coupon goes
  * back to the one before it (or none, if that one is the code that failed), so
  * the breakdown returns from the cache. PRODUCT_NOT_FOUND drops those products
@@ -101,11 +98,9 @@ export const useCheckoutQuote = () => {
     appliedCoupon,
     items,
     query,
-    /** The current failure, except coupon errors, which live in `couponError` after the revert. */
     problem: problem.couponError ? NO_PROBLEM : problem,
     couponError,
     removedCount,
-    /** Bumps on every new failure; effects that move focus key on it. */
     errorUpdatedAt: handledErrorAt,
     submitEmail,
     applyCoupon,
