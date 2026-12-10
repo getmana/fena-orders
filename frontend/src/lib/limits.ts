@@ -1,4 +1,4 @@
-// Cart caps. They mirror the API's request caps (DECISIONS, "Orders" #4;
+// Cart caps. They mirror the API's request caps (DESIGN, "Orders" #4;
 // backend order request schema); the API enforces them regardless.
 export const MIN_QUANTITY = 1;
 export const MAX_QUANTITY = 99;

@@ -145,7 +145,7 @@ npm run test:e2e
 
 The run prints one red `ERROR` line, `[ConfirmationEmailProcessor] Confirmation email for order … failed after 3 calls; job goes to the failed set (DLQ)`. This is expected: the email-failure test makes the mailer fail on purpose to check that the job ends up in the failed set. The suite passes if Jest reports all tests passed.
 
-What the tests cover and why: [DECISIONS, "Testing approach"](docs/DECISIONS.md#testing-approach). The frontend has no tests beyond type-checking (same section, #4).
+What the tests cover and why: [DESIGN, "Testing approach"](docs/DESIGN.md#testing-approach). The frontend has no tests beyond type-checking (same section, #4).
 
 Type-check, lint and format, in both `backend/` and `frontend/`:
 

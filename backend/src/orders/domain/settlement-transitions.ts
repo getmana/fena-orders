@@ -4,7 +4,7 @@ export type SettledAttemptStatus = 'succeeded' | 'failed';
 
 export type SettlementTransition = { from: PaymentStatus; to: PaymentStatus };
 
-// The order transition a settled attempt applies (docs/DECISIONS.md,
+// The order transition a settled attempt applies (docs/DESIGN.md,
 // "Payments, outbox and idempotency" #6 and #8). Explicit on purpose, not
 // derived with sourcesOf(): `→ paid` has two sources (`processing` for a
 // payment, `refunding` for a failed refund), and each attempt type must move

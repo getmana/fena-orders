@@ -5,7 +5,7 @@ paths:
 
 # Backend domain rules
 
-The reasons behind each rule are in `docs/DECISIONS.md`.
+The reasons behind each rule are in `docs/DESIGN.md`.
 
 ## Order status
 
@@ -164,7 +164,7 @@ orders/
   - `jobs/` may import `src/queues/` (queue names, `job-calls.ts`: `callCount`, `isLastCall`, `errorMessage`).
   - `http/` and `jobs/` may import `src/validation/`; `validation/` imports only `zod`.
   - `ApiModule` never references `jobs/`; `WorkerModule` never references any `http/` folder, `src/errors/http/` included.
-- API conventions (reasons in `docs/DECISIONS.md`, "API conventions"):
+- API conventions (reasons in `docs/DESIGN.md`, "API conventions"):
   - Routes are under `/api`, except `/health` and `/webhooks/*`.
   - Validate with Zod schemas on the parameter (`@Body({ schema })`, `@Param('id', { schema })`); the global `StandardSchemaValidationPipe` answers `400 VALIDATION_ERROR`.
   - Business errors: throw `DomainError(code, details?)`, never an `HttpException`. A new code needs a status in `src/errors/http/domain-error-http.ts` (the compiler enforces it).
@@ -179,6 +179,6 @@ orders/
 - BullMQ processors (`@Processor`) are registered only in `WorkerModule`. `ApiModule` registers no queues and no processors, and never imports `QueuesModule` or `ScheduleModule`.
 - `PrismaService` disconnects in `onApplicationShutdown`, not `onModuleDestroy`, so BullMQ jobs, cron ticks and HTTP requests in flight finish first.
 - External services sit behind interfaces (`PaymentProvider`, `Mailer`); mocks implement the same interface as real adapters would.
-- `PrismaClient` is created once per process (`PrismaService`): `new PrismaClient({ adapter: new PrismaPg({ connectionString, options: '-c timezone=UTC' }) })`, imported from `src/generated/prisma/client`. Keep the UTC session pin: in a session with another time zone the adapter shifts `timestamptz` values by the offset, so deadlines would be off by hours (`docs/DECISIONS.md`, "Schema conventions" #3).
+- `PrismaClient` is created once per process (`PrismaService`): `new PrismaClient({ adapter: new PrismaPg({ connectionString, options: '-c timezone=UTC' }) })`, imported from `src/generated/prisma/client`. Keep the UTC session pin: in a session with another time zone the adapter shifts `timestamptz` values by the offset, so deadlines would be off by hours (`docs/DESIGN.md`, "Schema conventions" #3).
 - Raw SQL uses the database's snake_case names (`orders.payment_status`, `products.in_stock`).
 - Prisma errors: neither a unique violation `P2002` nor a CHECK violation `P2039` is ever caught (both mean a bug). Duplicate webhooks stop at `createMany` + `skipDuplicates` (`ON CONFLICT DO NOTHING`), not at a caught `P2002`.

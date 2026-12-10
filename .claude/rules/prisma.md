@@ -6,7 +6,7 @@ paths:
 
 # Prisma rules
 
-`backend/prisma/schema.prisma` is the source of truth for the data model; don't restate its fields elsewhere. Reasons: `docs/DECISIONS.md`, sections "Data model", "Schema conventions" and "Orders".
+`backend/prisma/schema.prisma` is the source of truth for the data model; don't restate its fields elsewhere. Reasons: `docs/DESIGN.md`, sections "Data model", "Schema conventions" and "Orders".
 
 ## Schema
 

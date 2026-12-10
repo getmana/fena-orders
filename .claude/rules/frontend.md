@@ -5,7 +5,7 @@ paths:
 
 # Frontend rules
 
-Reasons: `docs/DECISIONS.md`, section "Checkout flow".
+Reasons: `docs/DESIGN.md`, section "Checkout flow".
 
 - **Next.js holds no business logic and never accesses the database**: no Prisma, no Server Actions that write data. All data comes from the Nest API: the browser calls relative `/api/*` paths only (the rewrite forwards them to `API_URL`); Server Components call `API_URL` directly through `src/lib/api/server.ts`, because the rewrite only applies to requests arriving at Next.js.
 - **UI: Tailwind + shadcn/ui.** Use shadcn components from `@/components/ui/*` before writing your own; add a missing one with `npx shadcn@latest add <name>`, never by copying code from memory. Generated files in `components/ui/` are edited only when a change is really needed, and the reason is noted in a comment. Layouts are mobile-first with Tailwind breakpoints.
@@ -28,7 +28,7 @@ shadcn's components handle component-level ARIA and keyboard behaviour; page str
 
 - **Catalog pages** (product list, product page) are Server Components cached with ISR. Each product carries prices in all currencies. The price display is a small client component. Never read the currency from a cookie or `searchParams` on the server: both make the route dynamic and uncacheable.
 - Catalog and cart prices are labelled "excl. VAT".
-- **Money on the frontend: estimate before checkout, API amounts after** (DECISIONS "Pricing and VAT" #5).
+- **Money on the frontend: estimate before checkout, API amounts after** (DESIGN "Pricing and VAT" #5).
   - Catalog and cart may show unit price × quantity and a cart subtotal, in the display currency, excl. VAT, computed only in `src/lib/cart-estimate.ts` on integer minor units (no floats, no rounding needed). The cart labels the subtotal "Estimated subtotal (excl. VAT)" and says discounts, VAT, stock and the final total in the customer's currency are confirmed at checkout. Lines with no price in the display currency are left out of the subtotal and listed.
   - The frontend never computes VAT, a coupon discount or a total payable. From checkout on, every amount shown comes from the API (quote, order).
   - Formatting minor units for display (`formatMoney`) is not calculation.

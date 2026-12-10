@@ -49,13 +49,13 @@ Orders module for an e-commerce app (Fena full-stack assessment). Customers and 
 
 ## Rules that apply everywhere
 
-- When a requirement is unclear, ask instead of inventing a business rule, then record the answer in `docs/DECISIONS.md`.
+- When a requirement is unclear, ask instead of inventing a business rule, then record the answer in `docs/DECISIONS.md` (short version) and `docs/DESIGN.md` (full reasoning).
 - Money is integer minor units; money-related rates and percentages (VAT, coupon discounts) are integer basis points. Never floats in money calculations. Dev-only settings such as MOCK_*_FAILURE_RATE are probabilities from 0 to 1 and may be floats.
-- Server processes (API, worker, Next.js server) are stateless: state lives in Postgres or Redis, never in memory or module-level variables. A timer (`@Cron`) may trigger a check against the database, but never holds a deadline or state (no `setTimeout` per order). This doesn't apply to the browser: the client-side Zustand stores and the browser's `QueryClient` are module-level by design (`docs/DECISIONS.md`, "Checkout flow" #7).
+- Server processes (API, worker, Next.js server) are stateless: state lives in Postgres or Redis, never in memory or module-level variables. A timer (`@Cron`) may trigger a check against the database, but never holds a deadline or state (no `setTimeout` per order). This doesn't apply to the browser: the client-side Zustand stores and the browser's `QueryClient` are module-level by design (`docs/DESIGN.md`, "Checkout flow" #7).
 - Every side effect (payment request, refund request, email) goes through the outbox, written in the same DB transaction as the state change.
 - Next.js holds no business logic and never touches the database: all data goes through the Nest API, via the `/api/*` rewrite from the browser and via `API_URL` from Server Components.
 - The API validates every request itself, even when the frontend already prevents the case.
-- When a rule changes, update `docs/DECISIONS.md` and the matching `.claude/rules/` file in the same change.
+- When a rule changes, update `docs/DECISIONS.md`, `docs/DESIGN.md` and the matching `.claude/rules/` file in the same change.
 - Prefer simple and explicit over clever. Explain non-obvious decisions in a comment or in `docs/DECISIONS.md`.
 
 ## Gotchas

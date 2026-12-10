@@ -7,7 +7,7 @@ paths:
 
 # Testing rules
 
-The assessment values the **choice of scenarios** over coverage. Write only the tests listed below. If another test seems important, propose it and wait; don't add it unasked. The reasons for this list are in `docs/DECISIONS.md`, section "Testing approach".
+The assessment values the **choice of scenarios** over coverage. Write only the tests listed below. If another test seems important, propose it and wait; don't add it unasked. The reasons for this list are in `docs/DESIGN.md`, section "Testing approach".
 
 ## Scenarios
 
