@@ -3,9 +3,10 @@
 The Orders module of an e-commerce app, built for the Fena full-stack assessment. Customers and products come from seed data. The module adds order creation, simulated payments, automatic expiry after 10 minutes, confirmation emails and full refunds. It consists of a NestJS API, a NestJS worker and a Next.js frontend, with Postgres and Redis in Docker.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components and flows ([diagram](docs/architecture.png))
-- [docs/DECISIONS.md](docs/DECISIONS.md): business rules and the reasons for them
+- [docs/DECISIONS.md](docs/DECISIONS.md): key decisions, business assumptions and known limitations (short)
 - [docs/PRODUCTION.md](docs/PRODUCTION.md): what production would still need
 - [docs/AI_USAGE.md](docs/AI_USAGE.md): how AI was used
+- [docs/DESIGN.md](docs/DESIGN.md): the full design notes behind them, with alternatives considered
 
 ## Prerequisites
 
