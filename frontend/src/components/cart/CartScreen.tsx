@@ -17,7 +17,7 @@ import { useCurrencyStore } from '@/stores/currency';
 
 const NO_PRODUCTS: readonly ProductView[] = [];
 
-export const CartView = () => {
+export const CartScreen = () => {
   const items = useCartStore((s) => s.items);
   const currency = useCurrencyStore((s) => s.currency);
   const { products, ready, isError, isRetrying, retry, removedCount } =

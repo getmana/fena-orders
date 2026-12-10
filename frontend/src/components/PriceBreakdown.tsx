@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 import {
   Table,
   TableBody,
@@ -27,27 +25,41 @@ const TotalRow = ({ label, amount, strong }: TotalRowProps) => (
   </div>
 );
 
+/** The priced fields a quote and an order share (`OrderView` has all of them). */
+export type PriceSummary = Pick<
+  QuoteView,
+  | 'currency'
+  | 'deliveryCountry'
+  | 'vatRateBps'
+  | 'subtotalMinor'
+  | 'discountMinor'
+  | 'vatMinor'
+  | 'totalMinor'
+  | 'coupon'
+  | 'lines'
+>;
+
 /**
- * Every amount as the quote returns it, formatted in the quote's currency.
+ * Every amount as the API returns it (quote or order), formatted in its currency.
  * Totals are a list below the table rather than its footer, so on narrow
  * screens only the line columns scroll (inside shadcn Table's own container)
  * and the totals are always in view.
  */
-export const QuoteBreakdown = ({
-  quote,
+export const PriceBreakdown = ({
+  summary,
   headingId,
 }: {
-  quote: QuoteView;
+  summary: PriceSummary;
   headingId: string;
 }) => {
   const money = (amountMinor: number) =>
-    formatMoney(amountMinor, quote.currency);
-  const country = countryName(quote.deliveryCountry);
+    formatMoney(amountMinor, summary.currency);
+  const country = countryName(summary.deliveryCountry);
 
   return (
     <div className="flex flex-col gap-3">
       <p>
-        Delivering to {country}, paying in {quote.currency}.
+        Delivering to {country}, paying in {summary.currency}.
       </p>
       <Table aria-labelledby={headingId}>
         <TableHeader>
@@ -68,7 +80,7 @@ export const QuoteBreakdown = ({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {quote.lines.map((line) => (
+          {summary.lines.map((line) => (
             <TableRow key={line.productId}>
               <TableHead scope="row" className="font-normal">
                 {line.productName}
@@ -88,22 +100,19 @@ export const QuoteBreakdown = ({
         </TableBody>
       </Table>
       <dl className="flex flex-col text-sm sm:ml-auto sm:w-80">
-        <TotalRow label="Subtotal" amount={money(quote.subtotalMinor)} />
-        {quote.coupon && (
+        <TotalRow label="Subtotal" amount={money(summary.subtotalMinor)} />
+        {summary.coupon && (
           <TotalRow
-            label={`Discount (${quote.coupon.code}, ${formatPercentBps(quote.coupon.discountPercentBps)})`}
-            amount={money(quote.discountMinor)}
+            label={`Discount (${summary.coupon.code}, ${formatPercentBps(summary.coupon.discountPercentBps)})`}
+            amount={money(summary.discountMinor)}
           />
         )}
         <TotalRow
-          label={`VAT (${formatPercentBps(quote.vatRateBps)}, ${country})`}
-          amount={money(quote.vatMinor)}
+          label={`VAT (${formatPercentBps(summary.vatRateBps)}, ${country})`}
+          amount={money(summary.vatMinor)}
         />
-        <TotalRow label="Total" amount={money(quote.totalMinor)} strong />
+        <TotalRow label="Total" amount={money(summary.totalMinor)} strong />
       </dl>
-      <Link href="/cart" className="self-start underline underline-offset-4">
-        Edit cart
-      </Link>
     </div>
   );
 };

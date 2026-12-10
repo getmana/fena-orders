@@ -1,12 +1,9 @@
-import { ApiError } from '@/lib/api/errors';
+import { ApiError, isRecord } from '@/lib/api/errors';
 
 // Error codes and their `details` shapes: DECISIONS "API conventions" #3 and the
 // backend's DomainError throw sites. Branch on `code`, never on `message`.
 
 type ValidationIssue = { path: string; message: string };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const isValidationIssues = (value: unknown): value is ValidationIssue[] =>
   Array.isArray(value) &&

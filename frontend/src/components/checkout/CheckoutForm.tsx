@@ -1,13 +1,14 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
 
 import { CouponForm } from '@/components/checkout/CouponForm';
 import { EmailForm } from '@/components/checkout/EmailForm';
 import { PlaceOrderButton } from '@/components/checkout/PlaceOrderButton';
-import { QuoteBreakdown } from '@/components/checkout/QuoteBreakdown';
 import { QuoteError } from '@/components/checkout/QuoteError';
+import { PriceBreakdown } from '@/components/PriceBreakdown';
 import type { useCheckoutQuote } from '@/hooks/use-checkout-quote';
 import type { usePlaceOrder } from '@/hooks/use-place-order';
 import { productsQueryOptions } from '@/lib/api/queries';
@@ -102,7 +103,15 @@ export const CheckoutForm = ({ checkout, placeOrder }: CheckoutFormProps) => {
             alertRef={quoteAlertRef}
           />
           {quote && (
-            <QuoteBreakdown quote={quote} headingId={summaryHeadingId} />
+            <>
+              <PriceBreakdown summary={quote} headingId={summaryHeadingId} />
+              <Link
+                href="/cart"
+                className="self-start underline underline-offset-4"
+              >
+                Edit cart
+              </Link>
+            </>
           )}
           <CouponForm
             appliedCoupon={appliedCoupon}

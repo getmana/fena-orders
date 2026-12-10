@@ -102,3 +102,9 @@ export type OrderView = {
     failureReason: string | null;
   } | null;
 };
+
+/** Backend enum `SimulatedOutcome` (prisma/schema.prisma). */
+export type SimulatedOutcome = 'success' | 'failure';
+
+/** Body of `POST /orders/:id/pay` and `/refund` (`paymentRequestSchema` in backend/src/orders/http/dto/payment-request.dto.ts). */
+export type PaymentRequest = { simulatedOutcome: SimulatedOutcome };

@@ -25,7 +25,7 @@ const CheckoutSkeleton = () => (
  * cart) shows "Opening your order…" rather than the empty cart, and the
  * removed-items notice survives a cart emptied by the prune.
  */
-export const CheckoutView = () => {
+export const CheckoutScreen = () => {
   const hydrated = useHydrated();
   const checkout = useCheckoutQuote();
   const placeOrder = usePlaceOrder();
