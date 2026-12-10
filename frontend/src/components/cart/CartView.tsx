@@ -11,17 +11,11 @@ import { useCartProducts } from '@/hooks/use-cart-products';
 import { useRemoveWithFocus } from '@/hooks/use-remove-with-focus';
 import type { ProductView } from '@/lib/api/types';
 import { estimateCart } from '@/lib/cart-estimate';
+import { removedNotice } from '@/lib/cart-messages';
 import { useCartStore } from '@/stores/cart';
 import { useCurrencyStore } from '@/stores/currency';
 
 const NO_PRODUCTS: readonly ProductView[] = [];
-
-const removedNotice = (count: number): string => {
-  if (count === 0) return '';
-  return count === 1
-    ? '1 item is no longer available and was removed from your cart.'
-    : `${count} items are no longer available and were removed from your cart.`;
-};
 
 export const CartView = () => {
   const items = useCartStore((s) => s.items);

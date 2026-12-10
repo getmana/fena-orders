@@ -9,3 +9,7 @@ export const clampQuantity = (quantity: number): number => {
   if (!Number.isFinite(quantity)) return MIN_QUANTITY;
   return Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, Math.trunc(quantity)));
 };
+
+// Request caps of the order and quote endpoints (backend order request schema).
+export const MAX_EMAIL_LENGTH = 254;
+export const MAX_COUPON_CODE_LENGTH = 50;

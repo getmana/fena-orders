@@ -6,7 +6,7 @@ const MAX_RETRIES = 2;
 const FIRST_SERVER_ERROR_STATUS = 500;
 
 /** 4xx answers are final (retrying can't change them); 5xx and network errors get up to 2 retries. */
-const shouldRetry = (failureCount: number, error: unknown): boolean => {
+export const shouldRetry = (failureCount: number, error: unknown): boolean => {
   if (error instanceof ApiError && error.status < FIRST_SERVER_ERROR_STATUS)
     return false;
   return failureCount < MAX_RETRIES;

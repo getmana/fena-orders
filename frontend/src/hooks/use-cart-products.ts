@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { apiFetch } from '@/lib/api/client';
+import { productsQueryOptions } from '@/lib/api/queries';
 import type { ProductView } from '@/lib/api/types';
 import { useCartStore } from '@/stores/cart';
 import { useHydrated } from '@/stores/hydration';
@@ -17,10 +17,7 @@ export const useCartProducts = () => {
   const hydrated = useHydrated();
   const items = useCartStore((s) => s.items);
   const retainOnly = useCartStore((s) => s.retainOnly);
-  const query = useQuery({
-    queryKey: ['products'],
-    queryFn: () => apiFetch<ProductView[]>('/products'),
-  });
+  const query = useQuery(productsQueryOptions);
   const products = query.data;
   // Before hydration the cart is still empty: checking it would find nothing,
   // and the restored lines would then skip the check.

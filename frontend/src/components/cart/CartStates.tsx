@@ -31,11 +31,11 @@ export const CartSkeleton = () => (
   </>
 );
 
-/** `headingRef`: focus lands here after the last line is removed. */
+/** `headingRef`: focus lands here after the last line is removed (cart page). */
 export const EmptyCart = ({
   headingRef,
 }: {
-  headingRef: Ref<HTMLHeadingElement>;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) => (
   <div className="flex flex-col items-start gap-3">
     <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
